@@ -1,7 +1,7 @@
 # Tài liệu phân tích use case ứng dụng flashcard tiếng Nhật
 
 **Tên sản phẩm tạm thời:** Nihongo Cards  
-**Phiên bản tài liệu:** 1.2  
+**Phiên bản tài liệu:** 1.3\
 **Ngày lập:** 19/11/2026  
 **Đối tượng sử dụng:** Chủ sản phẩm, thiết kế, lập trình viên và kiểm thử viên.
 
@@ -10,6 +10,8 @@ Tài liệu mô tả các tác nhân, quyền truy cập, luồng nghiệp vụ,
 Các yêu cầu đã được xác định từ trao đổi gồm đăng nhập, đăng xuất, bộ thẻ có sẵn, thẻ có ảnh và chữ, ghi chú, Kanji và Hiragana, bản web, bản app và web admin. Các chính sách chi tiết trong tài liệu là **đề xuất nghiệp vụ để triển khai và rà soát**, chưa phải những chức năng đã tồn tại trong mã nguồn.
 
 **Quyết định hiện tại:** Tạm thời không yêu cầu xác minh email khi đăng ký hoặc đăng nhập. Đăng ký thành công tạo tài khoản hoạt động ngay; người dùng có thể đăng nhập và học mà không mở email xác nhận. AC02 được giữ làm đặc tả mở rộng P2, không thuộc luồng hiện tại. Email khôi phục mật khẩu vẫn được hỗ trợ.
+
+**Phạm vi database MVP đã chốt:** Dùng 16 bảng nghiệp vụ theo [thiết kế database](./flashcard-database-design.md). Gộp thiết lập học vào hồ sơ; mỗi bộ tối đa một chủ đề. Hoãn ST09, ST15, AD05 và AD08 cùng các bảng yêu thích, báo lỗi và import CSV. Các use case P1 bên dưới được giữ làm roadmap, không phải toàn bộ phạm vi phát hành MVP.
 
 ## 1 Mục tiêu và phạm vi
 

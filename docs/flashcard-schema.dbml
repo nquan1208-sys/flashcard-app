@@ -1,10 +1,11 @@
 // Copy the entire file into https://dbdiagram.io (DBML mode).
+// Lean MVP: 16 application tables. Favorites, content reports and CSV import are deferred.
 // Design only. Not a Supabase migration. auth.users is a managed-table stub.
 // RLS, RPCs, partial indexes and triggers: see flashcard-database-design.md.
 
 Project flashcard {
   database_type: 'PostgreSQL'
-  Note: 'Flashcard Japanese learning. Supabase Auth + Storage. No signup email confirmation; no change-email use case. UUID keys, UTC timestamps. P0 and P1 design.'
+  Note: 'Flashcard Japanese learning. Supabase Auth + Storage. No signup email confirmation; no change-email use case. UUID keys, UTC timestamps. Lean MVP: 16 application tables plus the managed auth.users stub.'
 }
 
 Enum public.app_role {
@@ -98,26 +99,8 @@ Enum public.study_item_status {
   skipped
 }
 
-Enum public.report_type {
-  reading
-  meaning
-  image
-  example
-  other
-}
-
-Enum public.report_status {
-  new
-  in_progress
-  fixed
-  no_change
-  duplicate
-}
-
-Enum public.job_status {
+Enum public.deletion_job_status {
   queued
-  validating
-  ready
   running
   completed
   failed
@@ -136,6 +119,13 @@ Table public.profiles {
   id uuid [pk, not null, note: 'Same UUID as auth.users.id; never generate a separate profile UUID.']
   display_name varchar(100) [not null]
   avatar_asset_id uuid
+  timezone varchar(64) [not null, default: 'Asia/Ho_Chi_Minh']
+  locale varchar(16) [not null, default: 'vi']
+  default_direction public.study_direction [not null, default: 'japanese_to_vietnamese']
+  default_reading_visibility public.reading_visibility [not null, default: 'on_tap']
+  new_cards_per_session smallint [not null, default: 10]
+  review_cards_per_session smallint [not null, default: 30]
+  shuffle_cards boolean [not null, default: false]
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
   row_version bigint [not null, default: 1]
@@ -146,8 +136,10 @@ Table public.profiles {
   checks {
     `char_length(btrim(display_name)) BETWEEN 1 AND 100` [name: 'profiles_name_valid']
     `row_version > 0` [name: 'profiles_version_positive']
+    `new_cards_per_session BETWEEN 1 AND 100` [name: 'profiles_new_limit']
+    `review_cards_per_session BETWEEN 1 AND 500` [name: 'profiles_review_limit']
   }
-  Note: 'Own profile only. No copied email, password or client-editable role. Admin account lookup uses a restricted backend endpoint.'
+  Note: 'Own profile and learning preferences. Shared row_version protects both. Validate timezone in the save RPC. No copied email, password or client-editable role; admin lookup uses a restricted endpoint.'
 }
 
 Table public.account_access {
@@ -163,26 +155,6 @@ Table public.account_access {
     updated_by
   }
   Note: 'Trusted writes only. Users may read their own access state. Check active status for every private request; protect the last active admin under a shared transactional lock.'
-}
-
-Table public.user_settings {
-  user_id uuid [pk, not null]
-  timezone varchar(64) [not null, default: 'Asia/Ho_Chi_Minh']
-  locale varchar(16) [not null, default: 'vi']
-  default_direction public.study_direction [not null, default: 'japanese_to_vietnamese']
-  default_reading_visibility public.reading_visibility [not null, default: 'on_tap']
-  new_cards_per_session smallint [not null, default: 10]
-  review_cards_per_session smallint [not null, default: 30]
-  shuffle_cards boolean [not null, default: false]
-  updated_at timestamptz [not null, default: `now()`]
-  row_version bigint [not null, default: 1]
-
-  checks {
-    `new_cards_per_session BETWEEN 1 AND 100` [name: 'settings_new_limit']
-    `review_cards_per_session BETWEEN 1 AND 500` [name: 'settings_review_limit']
-    `row_version > 0` [name: 'settings_version_positive']
-  }
-  Note: 'Own preferences. Validate timezone against PostgreSQL timezone names in the save RPC. No notification scheduling in this scope.'
 }
 
 // -------------------- Files and catalogue --------------------
@@ -239,6 +211,7 @@ Table public.decks {
   title varchar(100) [not null]
   description varchar(2000)
   level_id uuid
+  topic_id uuid [note: 'MVP: at most one topic per deck; NULL means uncategorized.']
   cover_asset_id uuid
   row_version bigint [not null, default: 1]
   published_at timestamptz
@@ -252,6 +225,7 @@ Table public.decks {
     (owner_id, status, updated_at)
     (kind, status, published_at)
     (level_id, status)
+    (topic_id, status)
     cover_asset_id
   }
   checks {
@@ -260,16 +234,6 @@ Table public.decks {
     `row_version > 0` [name: 'decks_version_positive']
   }
   Note: 'One card belongs to one deck. Archived official decks remain accessible to existing members; withdrawn decks stop serving all learners. Personal decks are never public.'
-}
-
-Table public.deck_topics {
-  deck_id uuid [not null]
-  topic_id uuid [not null]
-
-  indexes {
-    (deck_id, topic_id) [pk]
-    (topic_id, deck_id)
-  }
 }
 
 // -------------------- Stable card identity and immutable content --------------------
@@ -313,7 +277,6 @@ Table public.card_revisions {
   example_translation varchar(2000)
   content_note varchar(2000) [note: 'Author-provided explanation; not the private learner note.']
   created_by uuid
-  import_job_id uuid
   created_at timestamptz [not null, default: `now()`]
 
   indexes {
@@ -322,14 +285,13 @@ Table public.card_revisions {
     front_asset_id
     back_asset_id
     created_by
-    import_job_id
   }
   checks {
     `revision_number > 0` [name: 'revisions_number_positive']
     `coalesce(btrim(front_text), '') <> '' OR front_asset_id IS NOT NULL` [name: 'revisions_front_required']
     `coalesce(btrim(back_text), '') <> '' OR back_asset_id IS NOT NULL` [name: 'revisions_answer_required']
   }
-  Note: 'Immutable after insert. Save edits as a new revision and atomically switch the card pointer after validation. Old versions remain for session history and reports; not generally readable by learners.'
+  Note: 'Immutable after insert. Save edits as a new revision and atomically switch the card pointer after validation. Old versions remain for session history; not generally readable by learners.'
 }
 
 // -------------------- Private learner data --------------------
@@ -404,25 +366,12 @@ Table public.card_notes {
   Note: 'Private even from content authors and app admins. Optimistic locking prevents silent overwrites. Deleting a note removes this row.'
 }
 
-Table public.card_favorites {
-  user_id uuid [not null]
-  card_id uuid [not null]
-  created_at timestamptz [not null, default: `now()`]
-
-  indexes {
-    (user_id, card_id) [pk]
-    (user_id, created_at)
-    card_id
-  }
-  Note: 'P1. Row exists when favorited. Independent of review scheduling.'
-}
-
 // -------------------- Sessions, concurrency and review history --------------------
 
 Table public.study_sessions {
   id uuid [pk, not null, default: `gen_random_uuid()`]
   user_id uuid [not null]
-  deck_id uuid [note: 'NULL for a mixed-deck due-review or favorite practice session.']
+  deck_id uuid [note: 'NULL for a mixed-deck due-review or free-practice session.']
   mode public.study_mode [not null]
   status public.study_status [not null, default: 'active']
   direction public.study_direction [not null]
@@ -513,69 +462,6 @@ Table public.review_events {
 
 // -------------------- Administration and operations --------------------
 
-Table public.content_reports {
-  id uuid [pk, not null, default: `gen_random_uuid()`]
-  reporter_id uuid
-  card_id uuid [not null]
-  card_revision_id uuid [not null]
-  type public.report_type [not null]
-  description varchar(2000) [not null]
-  status public.report_status [not null, default: 'new']
-  assigned_to uuid
-  resolved_by uuid
-  resolution varchar(2000)
-  resolved_revision_id uuid
-  duplicate_of_id uuid
-  created_at timestamptz [not null, default: `now()`]
-  updated_at timestamptz [not null, default: `now()`]
-  resolved_at timestamptz
-
-  indexes {
-    (reporter_id, created_at)
-    (status, created_at)
-    (card_id, card_revision_id)
-    (card_id, resolved_revision_id)
-    assigned_to
-    resolved_by
-    duplicate_of_id
-  }
-  checks {
-    `char_length(btrim(description)) > 0` [name: 'reports_description_required']
-    `duplicate_of_id IS NULL OR duplicate_of_id <> id` [name: 'reports_not_self_duplicate']
-    `(status = 'duplicate') = (duplicate_of_id IS NOT NULL)` [name: 'reports_duplicate_consistent']
-    `status NOT IN ('fixed', 'no_change', 'duplicate') OR (resolved_at IS NOT NULL AND char_length(btrim(coalesce(resolution, ''))) > 0)` [name: 'reports_resolution_required']
-    `status <> 'fixed' OR resolved_revision_id IS NOT NULL` [name: 'reports_fixed_revision_required']
-  }
-  Note: 'P1, official cards only, verified by RPC. Reporter reads own reports; admins manage reports, not private notes. Anonymize descriptions on account deletion according to retention policy.'
-}
-
-Table public.import_jobs {
-  id uuid [pk, not null, default: `gen_random_uuid()`]
-  requested_by uuid
-  deck_id uuid [not null]
-  idempotency_key uuid [not null, unique]
-  source_bucket varchar(100) [not null]
-  source_path text [not null]
-  source_sha256 varchar(64)
-  status public.job_status [not null, default: 'queued']
-  total_rows integer [not null, default: 0]
-  imported_rows integer [not null, default: 0]
-  validation_errors jsonb [not null, default: `'[]'::jsonb`]
-  mapping jsonb [not null, default: `'{}'::jsonb`]
-  created_at timestamptz [not null, default: `now()`]
-  completed_at timestamptz
-
-  indexes {
-    (deck_id, created_at)
-    requested_by
-    (status, created_at)
-  }
-  checks {
-    `total_rows BETWEEN 0 AND 500 AND imported_rows BETWEEN 0 AND total_rows` [name: 'imports_counts_valid']
-  }
-  Note: 'P1, admins only. Stage and validate first; import all rows as draft in one transaction. CSV lives in a separate private import bucket, max 2 MB. Unique key makes retries idempotent; same file may intentionally be imported again with a new key.'
-}
-
 Table public.admin_audit_logs {
   id bigint [pk, increment]
   actor_id uuid
@@ -599,7 +485,7 @@ Table public.account_deletion_jobs {
   id uuid [pk, not null, default: `gen_random_uuid()`]
   user_id uuid
   subject_auth_user_id uuid [note: 'Worker identifier, intentionally not an FK; set NULL after completion. Not exposed to clients/admin lists.']
-  status public.job_status [not null, default: 'queued']
+  status public.deletion_job_status [not null, default: 'queued']
   checkpoint jsonb [not null, default: `'{}'::jsonb`]
   last_error_code varchar(100)
   attempt_count integer [not null, default: 0]
@@ -622,15 +508,13 @@ Table public.account_deletion_jobs {
 Ref profiles_auth: auth.users.id - public.profiles.id [delete: cascade]
 Ref access_profile: public.profiles.id - public.account_access.user_id [delete: cascade]
 Ref access_operator: public.account_access.updated_by > public.profiles.id [delete: set null]
-Ref settings_profile: public.profiles.id - public.user_settings.user_id [delete: cascade]
 Ref assets_owner: public.media_assets.owner_id > public.profiles.id [delete: set null]
 Ref profile_avatar: public.profiles.avatar_asset_id > public.media_assets.id [delete: set null]
 
 Ref decks_owner: public.decks.owner_id > public.profiles.id [delete: restrict]
 Ref decks_level: public.decks.level_id > public.levels.id [delete: restrict]
+Ref decks_topic: public.decks.topic_id > public.topics.id [delete: restrict]
 Ref decks_cover: public.decks.cover_asset_id > public.media_assets.id [delete: restrict]
-Ref deck_topics_deck: public.deck_topics.deck_id > public.decks.id [delete: cascade]
-Ref deck_topics_topic: public.deck_topics.topic_id > public.topics.id [delete: restrict]
 
 Ref cards_deck: public.cards.deck_id > public.decks.id [delete: cascade]
 Ref revisions_card: public.card_revisions.card_id > public.cards.id [delete: cascade]
@@ -639,7 +523,6 @@ Ref cards_draft_revision: public.cards.(id, draft_revision_id) > public.card_rev
 Ref revisions_front_asset: public.card_revisions.front_asset_id > public.media_assets.id [delete: restrict]
 Ref revisions_back_asset: public.card_revisions.back_asset_id > public.media_assets.id [delete: restrict]
 Ref revisions_author: public.card_revisions.created_by > public.profiles.id [delete: set null]
-Ref revisions_import: public.card_revisions.import_job_id > public.import_jobs.id [delete: set null]
 
 Ref library_user: public.user_decks.user_id > public.profiles.id [delete: cascade]
 Ref library_deck: public.user_decks.deck_id > public.decks.id [delete: cascade]
@@ -647,8 +530,6 @@ Ref progress_membership: public.card_progress.(user_id, deck_id) > public.user_d
 Ref progress_card_deck: public.card_progress.(card_id, deck_id) > public.cards.(id, deck_id) [delete: restrict]
 Ref notes_user: public.card_notes.user_id > public.profiles.id [delete: cascade]
 Ref notes_card: public.card_notes.card_id > public.cards.id [delete: restrict]
-Ref favorites_user: public.card_favorites.user_id > public.profiles.id [delete: cascade]
-Ref favorites_card: public.card_favorites.card_id > public.cards.id [delete: restrict]
 
 Ref sessions_user: public.study_sessions.user_id > public.profiles.id [delete: cascade]
 Ref sessions_deck: public.study_sessions.deck_id > public.decks.id [delete: no action]
@@ -657,14 +538,6 @@ Ref items_card_deck: public.study_session_items.(card_id, deck_id) > public.card
 Ref items_card_revision: public.study_session_items.(card_id, card_revision_id) > public.card_revisions.(card_id, id) [delete: restrict]
 Ref reviews_item_owner: public.review_events.(session_item_id, user_id) > public.study_session_items.(id, user_id) [delete: cascade]
 
-Ref reports_author: public.content_reports.reporter_id > public.profiles.id [delete: set null]
-Ref reports_card_revision: public.content_reports.(card_id, card_revision_id) > public.card_revisions.(card_id, id) [delete: restrict]
-Ref reports_resolved_revision: public.content_reports.(card_id, resolved_revision_id) > public.card_revisions.(card_id, id) [delete: restrict]
-Ref reports_assignee: public.content_reports.assigned_to > public.profiles.id [delete: set null]
-Ref reports_resolver: public.content_reports.resolved_by > public.profiles.id [delete: set null]
-Ref reports_duplicate: public.content_reports.duplicate_of_id > public.content_reports.id [delete: restrict]
-Ref imports_requester: public.import_jobs.requested_by > public.profiles.id [delete: set null]
-Ref imports_deck: public.import_jobs.deck_id > public.decks.id [delete: no action]
 Ref audit_actor: public.admin_audit_logs.actor_id > public.profiles.id [delete: set null]
 Ref deletion_user: public.account_deletion_jobs.user_id > public.profiles.id [delete: set null]
 
@@ -674,7 +547,6 @@ TableGroup identity {
   auth.users
   public.profiles
   public.account_access
-  public.user_settings
 }
 
 TableGroup catalogue {
@@ -682,7 +554,6 @@ TableGroup catalogue {
   public.levels
   public.topics
   public.decks
-  public.deck_topics
   public.cards
   public.card_revisions
 }
@@ -691,7 +562,6 @@ TableGroup private_learning {
   public.user_decks
   public.card_progress
   public.card_notes
-  public.card_favorites
 }
 
 TableGroup study_history {
@@ -701,8 +571,6 @@ TableGroup study_history {
 }
 
 TableGroup administration {
-  public.content_reports
-  public.import_jobs
   public.admin_audit_logs
   public.account_deletion_jobs
 }

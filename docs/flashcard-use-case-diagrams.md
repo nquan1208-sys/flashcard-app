@@ -3,9 +3,11 @@
 **Ngày cập nhật:** 19/11/2026  
 **Tài liệu nghiệp vụ:** [flashcard-use-cases.md](./flashcard-use-cases.md)
 
-Sơ đồ bao phủ **38 use case hiện hành P0 và P1**, cùng **3 tiến trình hỗ trợ**. AC02 xác minh email được hoãn sang P2 nên không nằm trong sơ đồ hiện hành. Chức năng đổi email đăng nhập đã được loại bỏ.
+Sơ đồ bao phủ **38 use case trong kế hoạch P0 và P1**, cùng **3 tiến trình hỗ trợ**. AC02 xác minh email được hoãn sang P2 nên không nằm trong sơ đồ hiện hành. Chức năng đổi email đăng nhập đã được loại bỏ.
 
 Đăng ký thành công tạo tài khoản hoạt động ngay; người dùng đăng nhập và học mà không cần xác nhận email. App và web người học dùng chung nghiệp vụ; quản trị được thực hiện trên web admin.
+
+**Phạm vi MVP:** Schema [flashcard-schema.dbml](./flashcard-schema.dbml) dùng 16 bảng nghiệp vụ. ST09, ST15, AD05 và AD08 chưa triển khai trong MVP; các nút P1 vẫn được giữ trên sơ đồ để thể hiện roadmap. Mỗi bộ có tối đa một chủ đề, thiết lập học nằm trong hồ sơ.
 
 ## 1 Quy ước
 

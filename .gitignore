@@ -5,6 +5,6 @@
 !.env.*.example
 **/node_modules/
 **/dist/
-web/auto-imports.d.ts
-web/components.d.ts
+**/auto-imports.d.ts
+**/components.d.ts
 app/lib/l10n/gen_l10n/

@@ -7,7 +7,8 @@ logic, sign-in flow, data tables, or linked cloud project is included.
 
 ```text
 app/        Flutter, Signals, Riverpod, English/Vietnamese, local/dev/prod
-web/        Vue 3, TypeScript, Vite, Nuxt UI, Tailwind
+web/        Admin web: Vue 3, TypeScript, Vite, Nuxt UI, Tailwind
+web-user/   User web: independent copy of the web app
 supabase/   Supabase CLI config, empty migrations and seed
 .codex/     Flutter skill for Codex
 .opencode/  Flutter skill for OpenCode
@@ -107,7 +108,7 @@ configuration.
 
 ## 3. Web
 
-Run in `web/`:
+Run the following setup in each app directory: `web/` for admin, `web-user/` for users:
 
 ```sh
 rtk proxy yarn install --frozen-lockfile
@@ -123,7 +124,10 @@ Separate filenames prevent local values from overriding development/production.
 rtk proxy yarn dev:local
 ```
 
-The local web app runs at http://127.0.0.1:5173. `yarn dev:development` uses the
+The local admin app (`web/`) runs at http://127.0.0.1:5173; the user app
+(`web-user/`) runs at http://127.0.0.1:5174. Each app has its own dependencies
+and environment files. The directory split does not add authentication or admin
+authorization. `yarn dev:development` uses the
 cloud dev configuration. All `VITE_*` variables are readable in the browser; use
 only publishable keys. The client is initialized at startup; the Home page does
 not query data or require sign-in yet. Missing or invalid configuration stops
@@ -140,7 +144,7 @@ rtk proxy flutter build apk --debug --flavor local
 rtk proxy flutter build ios --simulator --debug --no-codesign --flavor local
 ```
 
-In `web/`:
+In both `web/` and `web-user/`:
 
 ```sh
 rtk proxy yarn typecheck

@@ -1,0 +1,708 @@
+// Copy the entire file into https://dbdiagram.io (DBML mode).
+// Design only. Not a Supabase migration. auth.users is a managed-table stub.
+// RLS, RPCs, partial indexes and triggers: see flashcard-database-design.md.
+
+Project flashcard {
+  database_type: 'PostgreSQL'
+  Note: 'Flashcard Japanese learning. Supabase Auth + Storage. No signup email confirmation; no change-email use case. UUID keys, UTC timestamps. P0 and P1 design.'
+}
+
+Enum public.app_role {
+  learner
+  admin
+}
+
+Enum public.account_status {
+  active
+  locked
+  deleting
+}
+
+Enum public.asset_scope {
+  personal
+  official
+}
+
+Enum public.asset_status {
+  pending
+  ready
+  pending_delete
+}
+
+Enum public.deck_kind {
+  official
+  personal
+}
+
+Enum public.deck_status {
+  draft
+  active
+  published
+  archived
+  withdrawn
+}
+
+Enum public.card_kind {
+  vocabulary
+  general
+}
+
+Enum public.card_status {
+  draft
+  active
+  archived
+  withdrawn
+}
+
+Enum public.library_status {
+  active
+  removed
+}
+
+Enum public.learning_state {
+  new
+  learning
+  review
+  relearning
+}
+
+Enum public.study_mode {
+  new_cards
+  due_review
+  free_practice
+}
+
+Enum public.study_direction {
+  japanese_to_vietnamese
+  vietnamese_to_japanese
+  image_to_answer
+}
+
+Enum public.reading_visibility {
+  visible
+  hidden
+  on_tap
+}
+
+Enum public.study_status {
+  active
+  paused
+  completed
+  cancelled
+}
+
+Enum public.study_item_status {
+  pending
+  learning
+  completed
+  skipped
+}
+
+Enum public.report_type {
+  reading
+  meaning
+  image
+  example
+  other
+}
+
+Enum public.report_status {
+  new
+  in_progress
+  fixed
+  no_change
+  duplicate
+}
+
+Enum public.job_status {
+  queued
+  validating
+  ready
+  running
+  completed
+  failed
+}
+
+// -------------------- Supabase managed table --------------------
+
+Table auth.users {
+  id uuid [pk]
+  Note: 'SUPABASE MANAGED. Only id is shown to visualize the FK. Do not create or alter this table from exported DBML. Passwords, email, tokens and auth sessions stay in Supabase Auth.'
+}
+
+// -------------------- Identity and preferences --------------------
+
+Table public.profiles {
+  id uuid [pk, not null, note: 'Same UUID as auth.users.id; never generate a separate profile UUID.']
+  display_name varchar(100) [not null]
+  avatar_asset_id uuid
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  row_version bigint [not null, default: 1]
+
+  indexes {
+    avatar_asset_id
+  }
+  checks {
+    `char_length(btrim(display_name)) BETWEEN 1 AND 100` [name: 'profiles_name_valid']
+    `row_version > 0` [name: 'profiles_version_positive']
+  }
+  Note: 'Own profile only. No copied email, password or client-editable role. Admin account lookup uses a restricted backend endpoint.'
+}
+
+Table public.account_access {
+  user_id uuid [pk, not null]
+  role public.app_role [not null, default: 'learner']
+  status public.account_status [not null, default: 'active']
+  status_reason text
+  updated_by uuid
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (role, status)
+    updated_by
+  }
+  Note: 'Trusted writes only. Users may read their own access state. Check active status for every private request; protect the last active admin under a shared transactional lock.'
+}
+
+Table public.user_settings {
+  user_id uuid [pk, not null]
+  timezone varchar(64) [not null, default: 'Asia/Ho_Chi_Minh']
+  locale varchar(16) [not null, default: 'vi']
+  default_direction public.study_direction [not null, default: 'japanese_to_vietnamese']
+  default_reading_visibility public.reading_visibility [not null, default: 'on_tap']
+  new_cards_per_session smallint [not null, default: 10]
+  review_cards_per_session smallint [not null, default: 30]
+  shuffle_cards boolean [not null, default: false]
+  updated_at timestamptz [not null, default: `now()`]
+  row_version bigint [not null, default: 1]
+
+  checks {
+    `new_cards_per_session BETWEEN 1 AND 100` [name: 'settings_new_limit']
+    `review_cards_per_session BETWEEN 1 AND 500` [name: 'settings_review_limit']
+    `row_version > 0` [name: 'settings_version_positive']
+  }
+  Note: 'Own preferences. Validate timezone against PostgreSQL timezone names in the save RPC. No notification scheduling in this scope.'
+}
+
+// -------------------- Files and catalogue --------------------
+
+Table public.media_assets {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  owner_id uuid
+  scope public.asset_scope [not null]
+  bucket_id varchar(100) [not null, note: 'Private bucket; official and personal objects are authorized separately.']
+  object_path text [not null, note: 'Storage key, never a permanent signed URL.']
+  mime_type varchar(100) [not null]
+  size_bytes bigint [not null]
+  width integer
+  height integer
+  status public.asset_status [not null, default: 'pending']
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (bucket_id, object_path) [unique]
+    (owner_id, status)
+    (scope, status)
+  }
+  checks {
+    `scope = 'official' OR owner_id IS NOT NULL` [name: 'assets_personal_owner_required']
+    `mime_type IN ('image/jpeg', 'image/png', 'image/webp')` [name: 'assets_image_types']
+    `size_bytes > 0 AND size_bytes <= 5242880` [name: 'assets_size_limit']
+    `width IS NULL OR width > 0` [name: 'assets_width_positive']
+    `height IS NULL OR height > 0` [name: 'assets_height_positive']
+  }
+  Note: 'Application metadata only. Supabase Storage owns the bytes and its schema. Upload/delete through Storage API. Validate actual bytes before ready. Official assets survive their original admin account.'
+}
+
+Table public.levels {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  code varchar(20) [not null, unique, note: 'Examples: N5, N4, N3, N2, N1, CUSTOM.']
+  name varchar(100) [not null]
+  sort_order integer [not null, default: 0]
+  is_active boolean [not null, default: true]
+}
+
+Table public.topics {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  slug varchar(100) [not null, unique]
+  name varchar(100) [not null]
+  sort_order integer [not null, default: 0]
+  is_active boolean [not null, default: true]
+}
+
+Table public.decks {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  owner_id uuid [not null, note: 'Personal owner, or responsible operational admin for official decks. Transfer official ownership before account deletion.']
+  kind public.deck_kind [not null]
+  status public.deck_status [not null]
+  title varchar(100) [not null]
+  description varchar(2000)
+  level_id uuid
+  cover_asset_id uuid
+  row_version bigint [not null, default: 1]
+  published_at timestamptz
+  archived_at timestamptz
+  withdrawn_at timestamptz
+  withdrawal_reason text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (owner_id, status, updated_at)
+    (kind, status, published_at)
+    (level_id, status)
+    cover_asset_id
+  }
+  checks {
+    `char_length(btrim(title)) BETWEEN 1 AND 100` [name: 'decks_title_valid']
+    `(kind = 'personal' AND status IN ('active', 'archived')) OR (kind = 'official' AND status IN ('draft', 'published', 'archived', 'withdrawn'))` [name: 'decks_kind_status_valid']
+    `row_version > 0` [name: 'decks_version_positive']
+  }
+  Note: 'One card belongs to one deck. Archived official decks remain accessible to existing members; withdrawn decks stop serving all learners. Personal decks are never public.'
+}
+
+Table public.deck_topics {
+  deck_id uuid [not null]
+  topic_id uuid [not null]
+
+  indexes {
+    (deck_id, topic_id) [pk]
+    (topic_id, deck_id)
+  }
+}
+
+// -------------------- Stable card identity and immutable content --------------------
+
+Table public.cards {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  deck_id uuid [not null]
+  kind public.card_kind [not null, default: 'vocabulary']
+  status public.card_status [not null, default: 'draft']
+  current_revision_id uuid [note: 'Served revision. Nullable only before first activation.']
+  draft_revision_id uuid [note: 'Optional pending edit; never served to learners or guests.']
+  sort_order integer [not null, default: 0]
+  row_version bigint [not null, default: 1]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (id, deck_id) [unique]
+    (deck_id, status, sort_order)
+    (id, current_revision_id)
+    (id, draft_revision_id)
+  }
+  checks {
+    `status = 'draft' OR current_revision_id IS NOT NULL` [name: 'cards_live_revision_required']
+    `row_version > 0` [name: 'cards_version_positive']
+  }
+  Note: 'Progress targets this stable id. Composite revision FKs prevent selecting another card content. Never move a learned card to a different deck or reuse its id for different knowledge.'
+}
+
+Table public.card_revisions {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  card_id uuid [not null]
+  revision_number integer [not null]
+  front_text varchar(500) [note: 'Japanese term or generic question. Example: 学校.']
+  reading varchar(500) [note: 'Separate Kana reading. Example: がっこう. Required for vocabulary containing Kanji, checked by trusted validation.']
+  back_text varchar(2000) [note: 'Vietnamese meaning or generic answer.']
+  front_asset_id uuid
+  back_asset_id uuid
+  example_text varchar(2000)
+  example_reading varchar(2000)
+  example_translation varchar(2000)
+  content_note varchar(2000) [note: 'Author-provided explanation; not the private learner note.']
+  created_by uuid
+  import_job_id uuid
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (card_id, revision_number) [unique]
+    (card_id, id) [unique]
+    front_asset_id
+    back_asset_id
+    created_by
+    import_job_id
+  }
+  checks {
+    `revision_number > 0` [name: 'revisions_number_positive']
+    `coalesce(btrim(front_text), '') <> '' OR front_asset_id IS NOT NULL` [name: 'revisions_front_required']
+    `coalesce(btrim(back_text), '') <> '' OR back_asset_id IS NOT NULL` [name: 'revisions_answer_required']
+  }
+  Note: 'Immutable after insert. Save edits as a new revision and atomically switch the card pointer after validation. Old versions remain for session history and reports; not generally readable by learners.'
+}
+
+// -------------------- Private learner data --------------------
+
+Table public.user_decks {
+  user_id uuid [not null]
+  deck_id uuid [not null]
+  status public.library_status [not null, default: 'active']
+  learning_generation integer [not null, default: 1, note: 'Increment on reset. Removing/re-adding a deck does not change generation.']
+  added_at timestamptz [not null, default: `now()`]
+  removed_at timestamptz
+  last_studied_at timestamptz
+  last_reset_at timestamptz
+
+  indexes {
+    (user_id, deck_id) [pk]
+    (user_id, status, last_studied_at)
+    deck_id
+  }
+  checks {
+    `learning_generation > 0` [name: 'library_generation_positive']
+    `(status = 'active' AND removed_at IS NULL) OR (status = 'removed' AND removed_at IS NOT NULL)` [name: 'library_removal_consistent']
+  }
+  Note: 'Logical membership, not a card copy. Keep this row after removal to preserve progress. Create a membership for the owner when creating a personal deck.'
+}
+
+Table public.card_progress {
+  user_id uuid [not null]
+  card_id uuid [not null]
+  deck_id uuid [not null]
+  learning_generation integer [not null]
+  state public.learning_state [not null, default: 'new']
+  due_at timestamptz
+  last_reviewed_at timestamptz
+  review_count integer [not null, default: 0]
+  lapse_count integer [not null, default: 0]
+  scheduler_version varchar(50) [not null]
+  scheduler_state jsonb [not null, default: `'{}'::jsonb`, note: 'Algorithm parameters validated by backend; algorithm choice remains a design decision.']
+  row_version bigint [not null, default: 1]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (user_id, card_id) [pk]
+    (user_id, due_at)
+    (user_id, deck_id, learning_generation, state)
+    (card_id, deck_id)
+  }
+  checks {
+    `learning_generation > 0 AND row_version > 0` [name: 'progress_versions_positive']
+    `review_count >= 0 AND lapse_count >= 0 AND lapse_count <= review_count` [name: 'progress_counts_valid']
+    `state = 'new' OR due_at IS NOT NULL` [name: 'progress_review_due_required']
+  }
+  Note: 'Current generation only. No row means new. On reset increment membership generation and delete current progress in one transaction; immutable review history remains. Writes only through review/reset RPCs.'
+}
+
+Table public.card_notes {
+  user_id uuid [not null]
+  card_id uuid [not null]
+  body varchar(5000) [not null]
+  row_version bigint [not null, default: 1]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (user_id, card_id) [pk]
+    card_id
+  }
+  checks {
+    `char_length(btrim(body)) BETWEEN 1 AND 5000` [name: 'notes_body_valid']
+    `row_version > 0` [name: 'notes_version_positive']
+  }
+  Note: 'Private even from content authors and app admins. Optimistic locking prevents silent overwrites. Deleting a note removes this row.'
+}
+
+Table public.card_favorites {
+  user_id uuid [not null]
+  card_id uuid [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (user_id, card_id) [pk]
+    (user_id, created_at)
+    card_id
+  }
+  Note: 'P1. Row exists when favorited. Independent of review scheduling.'
+}
+
+// -------------------- Sessions, concurrency and review history --------------------
+
+Table public.study_sessions {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  user_id uuid [not null]
+  deck_id uuid [note: 'NULL for a mixed-deck due-review or favorite practice session.']
+  mode public.study_mode [not null]
+  status public.study_status [not null, default: 'active']
+  direction public.study_direction [not null]
+  reading_visibility public.reading_visibility [not null]
+  settings_snapshot jsonb [not null, default: `'{}'::jsonb`]
+  writer_device_id uuid [not null, note: 'Installation identifier, not a secret or a Supabase Auth session.']
+  writer_epoch bigint [not null, default: 1, note: 'Increment on takeover. Reject writes using an older epoch.']
+  row_version bigint [not null, default: 1]
+  started_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  ended_at timestamptz
+
+  indexes {
+    (id, user_id) [unique]
+    (user_id, status, updated_at)
+    deck_id
+  }
+  checks {
+    `writer_epoch > 0 AND row_version > 0` [name: 'sessions_versions_positive']
+    `(status IN ('active', 'paused') AND ended_at IS NULL) OR (status IN ('completed', 'cancelled') AND ended_at IS NOT NULL)` [name: 'sessions_end_consistent']
+  }
+  Note: 'One unfinished OFFICIAL learning session per user enforced by a partial unique index in SQL: mode <> free_practice AND status IN (active, paused). Authentication sessions are managed by Supabase, not this table.'
+}
+
+Table public.study_session_items {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  session_id uuid [not null]
+  user_id uuid [not null]
+  card_id uuid [not null]
+  deck_id uuid [not null]
+  card_revision_id uuid [not null]
+  learning_generation integer [not null]
+  position integer [not null]
+  status public.study_item_status [not null, default: 'pending']
+  next_attempt integer [not null, default: 1]
+  expected_progress_version bigint [not null, default: 0, note: '0 means no current progress row. Updated only after accepted review.']
+  answer_revealed_at timestamptz
+  next_in_session_at timestamptz
+  completed_at timestamptz
+
+  indexes {
+    (id, user_id) [unique]
+    (session_id, position) [unique]
+    (session_id, card_id) [unique]
+    (session_id, status, next_in_session_at)
+    (user_id, deck_id)
+    (card_id, deck_id)
+    (card_id, card_revision_id)
+  }
+  checks {
+    `position >= 0 AND next_attempt > 0` [name: 'items_position_attempt_valid']
+    `learning_generation > 0 AND expected_progress_version >= 0` [name: 'items_versions_valid']
+  }
+  Note: 'Pins the content revision and reset generation for resume/history. Repeated learning uses next_attempt on the same item. RPC checks session deck scope, active membership and withdrawal before serving the pinned revision.'
+}
+
+Table public.review_events {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  user_id uuid [not null]
+  session_item_id uuid [not null]
+  client_event_id uuid [not null, note: 'Stable idempotency key reused for retries, scoped to user.']
+  attempt integer [not null]
+  rating smallint [not null, note: '1 Again / 2 Hard / 3 Good / 4 Easy.']
+  expected_progress_version bigint [not null]
+  writer_epoch bigint [not null]
+  scheduler_version varchar(50) [not null]
+  previous_progress jsonb [not null]
+  resulting_progress jsonb [not null]
+  next_due_at timestamptz [not null]
+  reviewed_at timestamptz [not null, default: `now()`, note: 'Trusted server acceptance time.']
+  study_local_date date [not null]
+  study_timezone varchar(64) [not null, note: 'Timezone used for daily grouping at event creation.']
+  client_occurred_at timestamptz [note: 'Optional diagnostics only, never the authoritative clock.']
+
+  indexes {
+    (user_id, client_event_id) [unique]
+    (session_item_id, attempt) [unique]
+    (user_id, reviewed_at)
+    (user_id, study_local_date)
+    (session_item_id, user_id)
+  }
+  checks {
+    `rating BETWEEN 1 AND 4` [name: 'reviews_rating_valid']
+    `attempt > 0 AND writer_epoch > 0 AND expected_progress_version >= 0` [name: 'reviews_versions_valid']
+  }
+  Note: 'Append-only accepted scheduled reviews. Session item supplies card, deck, revision and generation. Free practice does not write here. RPC atomically appends event, updates progress and advances the item; historical events survive reset.'
+}
+
+// -------------------- Administration and operations --------------------
+
+Table public.content_reports {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  reporter_id uuid
+  card_id uuid [not null]
+  card_revision_id uuid [not null]
+  type public.report_type [not null]
+  description varchar(2000) [not null]
+  status public.report_status [not null, default: 'new']
+  assigned_to uuid
+  resolved_by uuid
+  resolution varchar(2000)
+  resolved_revision_id uuid
+  duplicate_of_id uuid
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  resolved_at timestamptz
+
+  indexes {
+    (reporter_id, created_at)
+    (status, created_at)
+    (card_id, card_revision_id)
+    (card_id, resolved_revision_id)
+    assigned_to
+    resolved_by
+    duplicate_of_id
+  }
+  checks {
+    `char_length(btrim(description)) > 0` [name: 'reports_description_required']
+    `duplicate_of_id IS NULL OR duplicate_of_id <> id` [name: 'reports_not_self_duplicate']
+    `(status = 'duplicate') = (duplicate_of_id IS NOT NULL)` [name: 'reports_duplicate_consistent']
+    `status NOT IN ('fixed', 'no_change', 'duplicate') OR (resolved_at IS NOT NULL AND char_length(btrim(coalesce(resolution, ''))) > 0)` [name: 'reports_resolution_required']
+    `status <> 'fixed' OR resolved_revision_id IS NOT NULL` [name: 'reports_fixed_revision_required']
+  }
+  Note: 'P1, official cards only, verified by RPC. Reporter reads own reports; admins manage reports, not private notes. Anonymize descriptions on account deletion according to retention policy.'
+}
+
+Table public.import_jobs {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  requested_by uuid
+  deck_id uuid [not null]
+  idempotency_key uuid [not null, unique]
+  source_bucket varchar(100) [not null]
+  source_path text [not null]
+  source_sha256 varchar(64)
+  status public.job_status [not null, default: 'queued']
+  total_rows integer [not null, default: 0]
+  imported_rows integer [not null, default: 0]
+  validation_errors jsonb [not null, default: `'[]'::jsonb`]
+  mapping jsonb [not null, default: `'{}'::jsonb`]
+  created_at timestamptz [not null, default: `now()`]
+  completed_at timestamptz
+
+  indexes {
+    (deck_id, created_at)
+    requested_by
+    (status, created_at)
+  }
+  checks {
+    `total_rows BETWEEN 0 AND 500 AND imported_rows BETWEEN 0 AND total_rows` [name: 'imports_counts_valid']
+  }
+  Note: 'P1, admins only. Stage and validate first; import all rows as draft in one transaction. CSV lives in a separate private import bucket, max 2 MB. Unique key makes retries idempotent; same file may intentionally be imported again with a new key.'
+}
+
+Table public.admin_audit_logs {
+  id bigint [pk, increment]
+  actor_id uuid
+  action varchar(100) [not null]
+  target_type varchar(100) [not null]
+  target_id uuid [note: 'Intentional logical reference: persists even when target is deleted.']
+  reason text
+  changes jsonb [not null, default: `'{}'::jsonb`, note: 'Allowlisted redacted changes only; never private notes, passwords or tokens.']
+  request_id uuid
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (actor_id, created_at)
+    (target_type, target_id, created_at)
+    created_at
+  }
+  Note: 'Append-only trusted writes. Admins may read audit, never update/delete. Store only permitted fields; keep personal-content edits out of admin-readable changes.'
+}
+
+Table public.account_deletion_jobs {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  user_id uuid
+  subject_auth_user_id uuid [note: 'Worker identifier, intentionally not an FK; set NULL after completion. Not exposed to clients/admin lists.']
+  status public.job_status [not null, default: 'queued']
+  checkpoint jsonb [not null, default: `'{}'::jsonb`]
+  last_error_code varchar(100)
+  attempt_count integer [not null, default: 0]
+  requested_at timestamptz [not null, default: `now()`]
+  completed_at timestamptz
+
+  indexes {
+    (user_id, requested_at)
+    (status, requested_at)
+  }
+  checks {
+    `attempt_count >= 0` [name: 'deletion_attempts_valid']
+    `status <> 'completed' OR (completed_at IS NOT NULL AND subject_auth_user_id IS NULL)` [name: 'deletion_completion_valid']
+  }
+  Note: 'Trusted worker only. Transfer official content, revoke sessions, delete private data and Storage objects through APIs, then delete Auth user. Admin UI may show sanitized aggregate job status only.'
+}
+
+// -------------------- Foreign keys --------------------
+
+Ref profiles_auth: auth.users.id - public.profiles.id [delete: cascade]
+Ref access_profile: public.profiles.id - public.account_access.user_id [delete: cascade]
+Ref access_operator: public.account_access.updated_by > public.profiles.id [delete: set null]
+Ref settings_profile: public.profiles.id - public.user_settings.user_id [delete: cascade]
+Ref assets_owner: public.media_assets.owner_id > public.profiles.id [delete: set null]
+Ref profile_avatar: public.profiles.avatar_asset_id > public.media_assets.id [delete: set null]
+
+Ref decks_owner: public.decks.owner_id > public.profiles.id [delete: restrict]
+Ref decks_level: public.decks.level_id > public.levels.id [delete: restrict]
+Ref decks_cover: public.decks.cover_asset_id > public.media_assets.id [delete: restrict]
+Ref deck_topics_deck: public.deck_topics.deck_id > public.decks.id [delete: cascade]
+Ref deck_topics_topic: public.deck_topics.topic_id > public.topics.id [delete: restrict]
+
+Ref cards_deck: public.cards.deck_id > public.decks.id [delete: cascade]
+Ref revisions_card: public.card_revisions.card_id > public.cards.id [delete: cascade]
+Ref cards_current_revision: public.cards.(id, current_revision_id) > public.card_revisions.(card_id, id) [delete: no action]
+Ref cards_draft_revision: public.cards.(id, draft_revision_id) > public.card_revisions.(card_id, id) [delete: no action]
+Ref revisions_front_asset: public.card_revisions.front_asset_id > public.media_assets.id [delete: restrict]
+Ref revisions_back_asset: public.card_revisions.back_asset_id > public.media_assets.id [delete: restrict]
+Ref revisions_author: public.card_revisions.created_by > public.profiles.id [delete: set null]
+Ref revisions_import: public.card_revisions.import_job_id > public.import_jobs.id [delete: set null]
+
+Ref library_user: public.user_decks.user_id > public.profiles.id [delete: cascade]
+Ref library_deck: public.user_decks.deck_id > public.decks.id [delete: cascade]
+Ref progress_membership: public.card_progress.(user_id, deck_id) > public.user_decks.(user_id, deck_id) [delete: cascade]
+Ref progress_card_deck: public.card_progress.(card_id, deck_id) > public.cards.(id, deck_id) [delete: restrict]
+Ref notes_user: public.card_notes.user_id > public.profiles.id [delete: cascade]
+Ref notes_card: public.card_notes.card_id > public.cards.id [delete: restrict]
+Ref favorites_user: public.card_favorites.user_id > public.profiles.id [delete: cascade]
+Ref favorites_card: public.card_favorites.card_id > public.cards.id [delete: restrict]
+
+Ref sessions_user: public.study_sessions.user_id > public.profiles.id [delete: cascade]
+Ref sessions_deck: public.study_sessions.deck_id > public.decks.id [delete: no action]
+Ref items_session_owner: public.study_session_items.(session_id, user_id) > public.study_sessions.(id, user_id) [delete: cascade]
+Ref items_card_deck: public.study_session_items.(card_id, deck_id) > public.cards.(id, deck_id) [delete: restrict]
+Ref items_card_revision: public.study_session_items.(card_id, card_revision_id) > public.card_revisions.(card_id, id) [delete: restrict]
+Ref reviews_item_owner: public.review_events.(session_item_id, user_id) > public.study_session_items.(id, user_id) [delete: cascade]
+
+Ref reports_author: public.content_reports.reporter_id > public.profiles.id [delete: set null]
+Ref reports_card_revision: public.content_reports.(card_id, card_revision_id) > public.card_revisions.(card_id, id) [delete: restrict]
+Ref reports_resolved_revision: public.content_reports.(card_id, resolved_revision_id) > public.card_revisions.(card_id, id) [delete: restrict]
+Ref reports_assignee: public.content_reports.assigned_to > public.profiles.id [delete: set null]
+Ref reports_resolver: public.content_reports.resolved_by > public.profiles.id [delete: set null]
+Ref reports_duplicate: public.content_reports.duplicate_of_id > public.content_reports.id [delete: restrict]
+Ref imports_requester: public.import_jobs.requested_by > public.profiles.id [delete: set null]
+Ref imports_deck: public.import_jobs.deck_id > public.decks.id [delete: no action]
+Ref audit_actor: public.admin_audit_logs.actor_id > public.profiles.id [delete: set null]
+Ref deletion_user: public.account_deletion_jobs.user_id > public.profiles.id [delete: set null]
+
+// -------------------- Diagram groups --------------------
+
+TableGroup identity {
+  auth.users
+  public.profiles
+  public.account_access
+  public.user_settings
+}
+
+TableGroup catalogue {
+  public.media_assets
+  public.levels
+  public.topics
+  public.decks
+  public.deck_topics
+  public.cards
+  public.card_revisions
+}
+
+TableGroup private_learning {
+  public.user_decks
+  public.card_progress
+  public.card_notes
+  public.card_favorites
+}
+
+TableGroup study_history {
+  public.study_sessions
+  public.study_session_items
+  public.review_events
+}
+
+TableGroup administration {
+  public.content_reports
+  public.import_jobs
+  public.admin_audit_logs
+  public.account_deletion_jobs
+}

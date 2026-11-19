@@ -14,9 +14,9 @@ Chọn **A — sidebar cố định + vùng làm việc chính**. Giữ giao di�
 
 ## Deliverable
 
-- `.planning/sketches/001-admin-content-management/index.html`
-- `.planning/sketches/001-admin-content-management/README.md`
-- `.planning/sketches/themes/default.css`
+- `wireframe/admin/index.html` — mockup HTML/CSS/JS.
+- `wireframe/admin/README.md` — cách mở và phạm vi mô phỏng.
+- `wireframe/app/` và `wireframe/web/` — được tạo làm chỗ dành sẵn; chưa dựng wireframe trong lần này.
 
 ## Cấu trúc và luồng
 

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Flashcard — Admin mockup</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Đến nội dung chính</a>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#overview"><span class="brand-mark" aria-hidden="true">f.</span><span>flashcard<small>ADMIN WORKSPACE</small></span></a>
+      <p class="nav-label">KHÔNG GIAN QUẢN TRỊ</p>
+      <nav aria-label="Điều hướng chính">
+        <a href="#overview" data-page="overview" aria-current="page"><span aria-hidden="true">▦</span> Tổng quan</a>
+        <a href="#decks" data-page="decks"><span aria-hidden="true">▤</span> Bộ thẻ <span class="nav-count" id="nav-count">5</span></a>
+      </nav>
+      <div class="sidebar-note"><span aria-hidden="true">✦</span><strong>Mỗi thẻ,<br>một kiến thức mới.</strong><p>Xây dựng nội dung hay để việc học trở thành thói quen.</p></div>
+      <div class="profile"><span class="avatar">AD</span><div><strong>Quản trị viên</strong><small>Không gian nội bộ</small></div><span class="online" aria-hidden="true"></span></div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar"><div>Workspace <span>/</span> <strong id="breadcrumb">Tổng quan</strong></div><span class="demo-badge">Bản mẫu · Dữ liệu minh họa</span></header>
+      <main id="main">
+        <div class="page-heading"><div><p class="eyebrow">FLASHCARD ADMIN</p><h1 id="page-title">Một góc nhìn, mọi hoạt động.</h1><p id="page-description">Chào bạn, cùng chăm chút trải nghiệm học tập hôm nay nhé.</p></div><button class="button primary" id="open-create"><span aria-hidden="true">＋</span> Tạo bộ thẻ</button></div>
+        <div id="overview">
+          <section class="stats" aria-label="Thống kê minh họa">
+            <article><div class="stat-label">Tổng bộ thẻ <span class="stat-icon purple" aria-hidden="true">▤</span></div><strong id="deck-total">5</strong><p><span id="published-total">4 công khai</span> trong thư viện</p></article>
+            <article><div class="stat-label">Thẻ kiến thức <span class="stat-icon blue" aria-hidden="true">▥</span></div><strong>918</strong><p>Nội dung sẵn sàng để khám phá</p></article>
+            <article><div class="stat-label">Người học <span class="stat-icon orange" aria-hidden="true">♧</span></div><strong>1.284</strong><p><span>+12,8%</span> so với tháng trước</p></article>
+            <article><div class="stat-label">Lượt ôn tập tuần này <span class="stat-icon green" aria-hidden="true">↻</span></div><strong>8.560</strong><p><span>+18,6%</span> so với tuần trước</p></article>
+          </section>
+          <section class="insights" aria-label="Hoạt động học tập minh họa">
+            <div class="panel activity"><div class="section-heading"><div><h2>Nhịp học tập</h2><p>Lượt ôn tập trong 7 ngày gần nhất</p></div><span class="legend"><i></i> Lượt ôn tập</span></div>
+              <div class="chart" role="img" aria-label="Lượt ôn tập thứ Hai đến Chủ nhật: 920, 1140, 1080, 1360, 1240, 1600, 1220">
+                <div class="chart-column"><span>920</span><div class="bar" style="--height:58%"></div><small>T2</small></div><div class="chart-column"><span>1.140</span><div class="bar" style="--height:71%"></div><small>T3</small></div><div class="chart-column"><span>1.080</span><div class="bar" style="--height:68%"></div><small>T4</small></div><div class="chart-column"><span>1.360</span><div class="bar" style="--height:85%"></div><small>T5</small></div><div class="chart-column"><span>1.240</span><div class="bar" style="--height:78%"></div><small>T6</small></div><div class="chart-column peak"><span>1.600</span><div class="bar" style="--height:100%"></div><small>T7</small></div><div class="chart-column"><span>1.220</span><div class="bar" style="--height:76%"></div><small>CN</small></div>
+              </div>
+            </div>
+            <article class="spotlight"><p class="eyebrow">NỘI DUNG NỔI BẬT</p><span class="spotlight-art" aria-hidden="true">Aa<span>✦</span></span><h2>Một chút tiếng Anh,<br>mỗi ngày.</h2><p>Bộ thẻ TOEIC đang được yêu thích nhất với 428 người học.</p><button class="button" id="view-toeic">Khám phá bộ thẻ</button></article>
+          </section>
+        </div>
+        <section class="panel library" aria-labelledby="library-title"><div class="section-heading"><div><h2 id="library-title">Thư viện bộ thẻ</h2><p>Nội dung được cập nhật mới nhất trong thư viện.</p></div><span class="label">QUẢN LÝ NỘI DUNG</span></div>
+          <div class="table-toolbar"><div class="tabs" role="group" aria-label="Lọc trạng thái"><button data-status="all" aria-pressed="true">Tất cả</button><button data-status="published" aria-pressed="false">Công khai</button><button data-status="draft" aria-pressed="false">Bản nháp</button></div><label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Tìm tên bộ thẻ, chủ đề…" aria-label="Tìm bộ thẻ"></label></div>
+          <div class="table-scroll"><table><thead><tr><th scope="col">Tên bộ thẻ</th><th scope="col">Số thẻ</th><th scope="col">Người học</th><th scope="col">Trạng thái</th><th scope="col">Cập nhật</th></tr></thead><tbody id="deck-rows"></tbody></table><p id="empty" class="empty" hidden>Không tìm thấy bộ thẻ. Thử từ khóa khác hoặc đổi bộ lọc.</p></div>
+          <div class="table-footer"><span id="result-count" aria-live="polite"></span><span>Dữ liệu mẫu · Chỉ lưu trong phiên</span></div>
+        </section>
+        <footer class="page-footer">Được tạo để việc học tốt hơn mỗi ngày.<span>Flashcard Workspace</span></footer>
+        <noscript><p>Hãy bật JavaScript để xem danh sách và thử các thao tác mẫu.</p></noscript>
+      </main>
+    </div>
+  </div>
+  <template id="deck-row"><tr><td><div class="deck-name"><span class="deck-cover" aria-hidden="true"></span><div><strong data-field="title"></strong><small data-field="category"></small></div></div></td><td data-field="cards"></td><td data-field="learners"></td><td><span class="status"></span></td><td class="updated" data-field="updated"></td></tr></template>
+  <dialog id="create-dialog" aria-labelledby="dialog-title" aria-describedby="dialog-description"><form id="create-form"><div class="dialog-heading"><h2 id="dialog-title">Tạo bộ thẻ mới</h2><button class="close-button" type="button" id="close-dialog" aria-label="Đóng">×</button></div><p id="dialog-description">Bộ thẻ mẫu chỉ được lưu trong phiên hiện tại.</p><label for="deck-title">Tên bộ thẻ <span aria-hidden="true">*</span></label><input id="deck-title" name="title" required maxlength="100" placeholder="Ví dụ: Tiếng Anh giao tiếp"><label for="deck-category">Chủ đề</label><select id="deck-category" name="category"><option>Tiếng Anh</option><option>Tiếng Nhật</option><option>Khoa học</option><option>Kiến thức chung</option></select><p class="form-note">Bộ thẻ mới ở trạng thái bản nháp với 0 thẻ.</p><div class="dialog-actions"><button type="button" class="button secondary" id="cancel-create">Hủy</button><button type="submit" class="button primary">Tạo bộ thẻ</button></div></form></dialog>
+  <script src="admin.js"></script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # PH01 — Nền tảng backend
 
-**Trạng thái** — PH01.1 đã nghiệm thu local. PH01.2–PH01.4 chờ triển khai.
+**Trạng thái** — PH01.1 và PH01.2 đã nghiệm thu local. PH01.3–PH01.4 chờ triển khai.
 
 Dựng Supabase local có đủ 16 bảng nghiệp vụ, đăng ký email/mật khẩu và phân quyền nền. Kết thúc PH01, người làm web admin có thể dựng lại dữ liệu mẫu, đăng nhập bằng tài khoản admin thử nghiệm và bắt đầu PH02.
 
@@ -33,10 +33,11 @@ Mỗi PR chứa migration và kiểm thử cho phần nó mở ra. Bật RLS và
 
 ### PH01.2 — Nội dung và phiên bản thẻ
 
-- [ ] Tạo `levels`, `topics`, `media_assets`, `decks`, `cards`, `card_revisions` theo thứ tự phụ thuộc. Bổ sung FK avatar sau `media_assets`. Tạo `cards` trước `card_revisions`, rồi bổ sung hai FK ghép cho con trỏ current/draft sau khi có đích `UNIQUE`.
-- [ ] Áp dụng CHECK, FK, UNIQUE và index theo DBML. Mở quyền đọc danh mục và bộ official đã xuất bản theo phạm vi MVP. Giới hạn dữ liệu personal cho chủ sở hữu active, kể cả khi người gọi có role admin. Quyền quản trị nền của admin chỉ áp dụng cho nội dung official.
-- [ ] Giữ quyền đọc trực tiếp cards/revisions ở phạm vi cần thiết cho admin quản lý official và chủ nội dung personal. Luồng preview tối đa 5 thẻ, phân phối revision theo phiên, ghi nội dung và upload ảnh được mở khi PH02–PH04 có hợp đồng tương ứng. Media giai đoạn này gồm metadata, chưa mở upload hay bucket công khai.
-- [ ] **Nghiệm thu:** Tạo được card draft, revision và gắn con trỏ đúng card. FK từ chối revision của card khác. Khách thấy bộ official đã xuất bản nhưng không thấy draft hoặc đọc trực tiếp thẻ/revision. Learner và admin không đọc được nội dung personal của người khác.
+- [x] Tạo `levels`, `topics`, `media_assets`, `decks`, `cards`, `card_revisions` theo thứ tự phụ thuộc. Gắn FK avatar sau `media_assets` và hai FK ghép current/draft sau khi có `UNIQUE (card_id, id)`.
+- [x] Áp dụng CHECK, FK, UNIQUE và index theo DBML. Mở quyền đọc danh mục active và bộ official published. Admin active đọc nội dung official ở mọi trạng thái. Chỉ chủ sở hữu active đọc được nội dung personal của mình, kể cả bộ archived.
+- [x] Giới hạn đọc trực tiếp cards/revisions cho admin quản lý official và chủ nội dung personal. Giữ `media_assets` nội bộ. Preview tối đa 5 thẻ, phân phối revision theo phiên, ghi nội dung và upload ảnh thuộc PH02–PH04.
+- [x] **Nghiệm thu** — Tạo được card draft và gắn con trỏ current/draft đúng thẻ. Cả hai FK từ chối revision của thẻ khác. Khách thấy bộ official published. Learner và admin chỉ đọc được dữ liệu personal của mình.
+- **Kết quả local** — CLI `2.117.0` áp dụng được migration `content_foundation`. `rtk proxy supabase test db --local` đạt 55/55, gồm 42 kiểm thử PH01.2. `rtk proxy supabase db advisors --local` không báo vấn đề. Smoke test bằng Postman CLI, publishable key và ba phiên Auth thật xác nhận ma trận đọc, kể cả token admin được cấp trước khi chuyển sang `locked` hoặc `deleting`. Đã dọn tài khoản và dữ liệu kiểm thử.
 
 ### PH01.3 — Thư viện, học tập và quản trị nội bộ
 

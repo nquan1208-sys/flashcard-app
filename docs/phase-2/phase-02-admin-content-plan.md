@@ -1,0 +1,72 @@
+# PH02 — Web admin quản lý nội dung
+
+**Trạng thái** — Kế hoạch triển khai. PH02.1–PH02.6 chưa triển khai.
+
+Admin có thể tạo bộ flashcard chính thức, biên tập thẻ và ảnh, xem trước, rồi xuất bản qua web admin. Kết thúc PH02, PH03 có nội dung thật và hợp đồng đọc để xây luồng khám phá và học thử.
+
+Tham chiếu [kế hoạch tổng thể](../flashcard-implementation-plan.md#ph02-web-admin-quản-lý-nội-dung), [mockup admin](../../wireframe/admin/index.html), [phạm vi mockup](../../wireframe/admin/design.md), [use case](../flashcard-use-cases.md) và [thiết kế database](../flashcard-database-design.md).
+
+## Đầu vào
+
+- [PH01 đã nghiệm thu local](../phase-1/phase-01-backend-plan.md). Có Auth, `account_access`, danh mục seed, bảng nội dung và revision, RLS đọc nền, dữ liệu demo và bảng audit nội bộ. Dùng [hướng dẫn local](../phase-1/local-backend.md) để dựng lại môi trường và tạo admin thử nghiệm.
+- `web/` là web admin và đã có Supabase client. `web-user/` phục vụ người học ở PH05. Mockup admin dùng dữ liệu trong bộ nhớ. Mỗi màn hình PH02 cần nối dữ liệu thật trong mốc triển khai tương ứng.
+- PH04 sở hữu màn hình Người dùng và Nhật ký (`AD09`–`AD11`). PH02 ghi audit cho các thao tác nội dung nhạy cảm. Import CSV, xử lý báo lỗi, quản lý danh mục động và thống kê nâng cao thuộc phạm vi sau MVP.
+
+## Thứ tự triển khai
+
+| Mốc | Màn hình hoặc chức năng | Phụ thuộc | PR dự kiến |
+|---|---|---|---|
+| PH02.1 | Đăng nhập, đăng xuất và khung quản trị | PH01 | 1 |
+| PH02.2 | Tổng quan, danh sách và thông tin bộ thẻ | PH02.1 | 2 |
+| PH02.3 | Soạn thẻ, sắp xếp và xem trước bản nháp | PH02.2 | 3 |
+| PH02.4 | Ảnh bìa và ảnh thẻ | PH02.3 | 4 |
+| PH02.5 | Xuất bản và cung cấp nội dung công khai | PH02.4 | 5 |
+| PH02.6 | Lưu trữ, gỡ khẩn cấp và khôi phục | PH02.5 | 6 |
+
+Mỗi PR bàn giao giao diện, hợp đồng backend và kiểm thử của chức năng tương ứng. Điều hướng chỉ hiện các chức năng đã dùng được. Các màn hình có trạng thái tải, rỗng, lỗi và đang lưu phù hợp với thao tác.
+
+## PH02.1 — Đăng nhập và quyền quản trị
+
+- **Mockup và use case** — Form đăng nhập, đăng xuất và sidebar quản trị (`AC03`, `AC05`, `AD01`).
+- **Thực hiện** — Dùng Supabase Auth email/mật khẩu và publishable key. Khôi phục phiên khi tải lại và kiểm tra quyền trước khi mở đường dẫn admin trực tiếp. Quyền quản trị dựa trên `account_access` với `role = admin` và `status = active`. Backend kiểm tra quyền hiện hành ở mỗi thao tác quản trị. UI thoát khu vực quản trị khi nhận phản hồi mất quyền hoặc hết phiên.
+- **Nghiệm thu** — Admin active vào được và tải lại vẫn giữ phiên hợp lệ. Khách, learner, tài khoản locked hoặc deleting bị từ chối cả ở đường dẫn UI và yêu cầu dữ liệu quản trị. Token admin cấp trước khi khóa hoặc thu hồi quyền bị chặn ở lần gọi quản trị tiếp theo. Đăng xuất chặn truy cập lại khu vực quản trị.
+
+## PH02.2 — Tổng quan và quản lý bộ thẻ
+
+- **Mockup và use case** — Tổng quan nội dung, bộ vừa cập nhật, danh sách có tìm kiếm và lọc, form tạo/sửa thông tin bộ (`AD01`, `AD02`).
+- **Thực hiện** — Hiển thị số bộ chính thức, bộ nháp, bộ đã xuất bản, tổng số thẻ và các bộ vừa cập nhật từ dữ liệu thật. Danh sách hỗ trợ tìm theo tên hoặc chủ đề, lọc trạng thái, cấp độ và chủ đề. Tạo bộ `official` ở trạng thái `draft`. Sửa tên, mô tả, cấp độ và tối đa một chủ đề từ danh mục active. Giữ ID bộ, đối chiếu `row_version` để phát hiện chỉnh sửa đồng thời và báo cách tải lại dữ liệu. Phần ảnh bìa được nối ở PH02.4.
+- **Nghiệm thu** — Tạo hoặc sửa bộ rồi tải lại vẫn thấy dữ liệu. Tổng quan và danh sách phản ánh thay đổi. Bộ chính thức không thể chuyển thành bộ cá nhân. Khi hai admin cùng sửa, yêu cầu mang phiên bản cũ bị từ chối và dữ liệu đã lưu được giữ. Bộ nháp và bộ cá nhân không xuất hiện ở đường đọc công khai.
+
+## PH02.3 — Biên tập thẻ và xem trước
+
+- **Mockup và use case** — Danh sách thẻ trong bộ, form thêm/sửa, nút đưa lên/xuống và xem trước hai mặt (`AD02`, `AD03`).
+- **Thực hiện** — Hỗ trợ thẻ từ vựng và thẻ thông thường. Form có mặt trước, cách đọc riêng, nghĩa/đáp án, ví dụ, cách đọc ví dụ, bản dịch và ghi chú nội dung. Từ vựng chứa Kanji phải có cách đọc. Xem trước nội dung đang soạn và nội dung đã lưu, có lật thẻ, bật/tắt cách đọc và chuyển thẻ trong bộ. Xem trước admin chỉ dành cho admin active.
+- **Backend** — Tạo thẻ nháp và revision trong cùng giao dịch. Mỗi lần lưu nội dung tạo revision bất biến mới và cập nhật `draft_revision_id`. Với thẻ đã công khai, giữ `current_revision_id` cho đến lần duyệt ở PH02.5. Thẻ mới trong bộ đã xuất bản cũng bắt đầu ở nháp. Lưu thứ tự thẻ nhất quán và kiểm tra xung đột khi lưu hoặc đổi thứ tự.
+- **Nghiệm thu** — Soạn, sắp xếp, tải lại và xem trước đúng thứ tự, cách đọc và nội dung hai mặt. Từ chối dữ liệu sai và cập nhật từ phiên bản cũ. Sửa nghĩa giữ `cards.id` và revision trước đó. Nếu đổi sang kiến thức khác, tạo thẻ mới và lưu trữ thẻ cũ.
+
+## PH02.4 — Ảnh bìa và ảnh thẻ
+
+- **Mockup và use case** — Chọn, xem trước, thay hoặc gỡ ảnh ngay trong form bộ và thẻ (`AD04`, `BR08`).
+- **Thực hiện** — Lưu ảnh chính thức trong bucket private và theo dõi qua `media_assets`. Backend kiểm tra quyền, nội dung tệp và kích thước. Hỗ trợ JPEG, PNG, WebP tối đa 5 MB. Chỉ liên kết asset `official` ở trạng thái `ready`. Kiểm tra quyền theo nội dung tham chiếu mỗi khi cấp quyền đọc ảnh. PH02.5 mở ảnh được phép công khai cùng hợp đồng đọc nội dung.
+- **Vòng đời** — Giữ ảnh cũ cho đến khi lưu thay đổi thành công. Gỡ ảnh ở form chỉ bỏ liên kết của nội dung đang chỉnh. Kiểm tra cả revision lịch sử trước khi dọn tệp. Dọn upload dở hoặc tệp hết tham chiếu qua Storage API, rồi dọn metadata tương ứng. Xác định quyền và cách chạy tác vụ dọn trong PR ảnh.
+- **Nghiệm thu** — Ảnh bìa và ảnh thẻ hợp lệ hiển thị sau khi tải lại. Tệp quá lớn hoặc giả định dạng bị từ chối (`AT15`). Nếu upload xong nhưng lưu nội dung thất bại, ảnh cũ vẫn hoạt động và ảnh mới có thể dọn. Admin không đọc được ảnh riêng của người học. Ảnh còn được revision tham chiếu vẫn giữ nguyên.
+
+## PH02.5 — Xuất bản và cung cấp nội dung công khai
+
+- **Mockup và use case** — Xem trước trước khi xuất bản, xác nhận xuất bản bộ và duyệt thẻ riêng trong bộ đã xuất bản (`AD06`, hợp đồng đọc cho `G01`–`G03`).
+- **Thực hiện** — Kiểm tra bộ có ít nhất một thẻ hợp lệ, các trường bắt buộc đầy đủ và ảnh được tham chiếu đều `ready`. Khi xuất bản bộ, xác nhận tập thẻ sẽ công khai. Khi thêm hoặc sửa thẻ trong bộ đã xuất bản, duyệt riêng để đưa revision nháp thành revision hiện hành. Cập nhật trạng thái, con trỏ revision và audit trong cùng giao dịch. Giữ định danh thẻ, tiến độ, ghi chú và các revision đã được lịch sử tham chiếu.
+- **Hợp đồng cho PH03** — Cung cấp danh sách, chi tiết bộ `official/published` và preview công khai tối đa 5 thẻ `active` theo thứ tự cố định, chỉ lấy revision hiện hành. Giới hạn do backend áp dụng và không cho lấy thêm thẻ bằng offset, ID trực tiếp hoặc truy vấn bảng. Chỉ cấp ảnh bìa và ảnh của nội dung được phép đọc qua đường công khai. Bàn giao shape dữ liệu, bộ lọc, phân trang danh sách, giới hạn preview và cách xử lý khi bộ không còn khả dụng cho PH03.
+- **Nghiệm thu** — Admin tạo bộ có Kanji, Hiragana và ảnh, xem trước rồi xuất bản. Client chỉ dùng publishable key đọc được bộ và preview đúng phạm vi. Bộ rỗng, thẻ lỗi hoặc ảnh chưa sẵn sàng bị từ chối xuất bản. Learner không đọc được bản nháp bằng URL hoặc truy cập dữ liệu trực tiếp (`AT18`). Sau khi duyệt revision, nội dung mới xuất hiện và tiến độ vẫn giữ (`AT11`). Lỗi ghi audit làm giao dịch thất bại (`AT27`).
+
+## PH02.6 — Lưu trữ, gỡ khẩn cấp và khôi phục
+
+- **Mockup và use case** — Menu trạng thái bộ/thẻ, hộp thoại xác nhận, lý do gỡ khẩn cấp và khôi phục về nháp (`AD06`, `BR07`, `BR15`, `BR19`).
+- **Thực hiện** — Bộ lưu trữ rời đường công khai và không cho thêm mới. Backend vẫn cho người đang theo học tiếp tục theo chính sách. Thẻ lưu trữ riêng ngừng tham gia lượt học mới và giữ lịch sử. Gỡ khẩn cấp bộ hoặc thẻ yêu cầu lý do và chặn cấp nội dung hoặc quyền đọc ảnh mới cho mọi người học, kể cả khi phiên đang mở đã pin revision. Nếu dùng URL ảnh ký sẵn, ghi rõ thời hạn URL đã cấp và yêu cầu xử lý cache khi bàn giao. Khôi phục về nháp, giữ trạng thái riêng của từng thẻ và yêu cầu duyệt trước khi công khai lại. Ghi audit cho các thay đổi trạng thái.
+- **Đối chiếu schema khi triển khai** — Mockup cho lưu trữ cả thẻ nháp, trong khi schema hiện yêu cầu `current_revision_id` cho mọi thẻ ngoài `draft`. Chốt chuyển trạng thái hợp lệ trong PR này để thẻ chưa từng duyệt không bị đặt revision hiện hành chỉ nhằm lưu trữ. Với thao tác xóa thẻ nháp trong mockup, chỉ mở khi backend xác nhận không còn lượt học hoặc tham chiếu cần giữ.
+- **Nghiệm thu** — Dùng fixture membership và phiên học để xác nhận người đang theo học vẫn truy cập bộ lưu trữ theo chính sách (`AT19`), còn revision bị gỡ khẩn cấp bị từ chối dù đã pin (`AT20`). Khôi phục bộ không tự bật lại thẻ đã lưu trữ riêng. Tiến độ và lịch sử còn nguyên. PH03 dùng tín hiệu từ backend để bỏ qua thẻ hoặc dừng phiên có thông báo.
+
+## Nghiệm thu và bàn giao PH02
+
+1. Web admin local đi qua luồng đăng nhập → tạo bộ → thêm và xếp thẻ → gắn ảnh → xem trước → xuất bản → lưu trữ, gỡ khẩn cấp và khôi phục về nháp.
+2. Kiểm thử backend trên local/test với khách, learner, người đang theo học, admin active và tài khoản mất quyền. Kiểm tra RLS/grants, hợp đồng đọc/ghi, lịch sử revision, ảnh và audit. Dùng fixture học tập cho các điều kiện PH03 chưa có UI.
+3. Ghi kết quả kiểm thử UI, kiểm tra kiểu và build từ `web/`, cùng kết quả kiểm thử DB từ repository root theo quy ước `rtk`. Bàn giao bộ mẫu đã xuất bản và cách gọi hợp đồng đọc để PH03 dùng được ngay.

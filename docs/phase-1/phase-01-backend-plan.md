@@ -1,6 +1,6 @@
 # PH01 — Nền tảng backend
 
-**Trạng thái** — PH01.1–PH01.3 đã nghiệm thu local. PH01.4 chờ triển khai.
+**Trạng thái** — PH01.1–PH01.4 đã nghiệm thu local.
 
 Dựng Supabase local có đủ 16 bảng nghiệp vụ, đăng ký email/mật khẩu và phân quyền nền. Kết thúc PH01, người làm web admin có thể dựng lại dữ liệu mẫu, đăng nhập bằng tài khoản admin thử nghiệm và bắt đầu PH02.
 
@@ -8,7 +8,7 @@ Nguồn phạm vi và schema: [Kế hoạch tổng thể](../flashcard-implement
 
 ## Hiện trạng
 
-- `supabase/` có cấu hình local, migration tài khoản và seed giữ chỗ. Auth email đã bật đăng ký và tắt xác minh email trong cấu hình local.
+- `supabase/` có cấu hình local, migration cho 16 bảng nghiệp vụ và seed danh mục. Auth email đã bật đăng ký và tắt xác minh email trong cấu hình local.
 - Stack local đã khởi động với CLI `2.117.0`. Auth health endpoint và truy vấn `select 1` đều phản hồi.
 - `web/`, `web-user/` và `app/` đã có cấu hình Supabase của starter. PH01 xác nhận luồng qua Auth và Data API local. UI và các hợp đồng nghiệp vụ được triển khai tại phase sở hữu tính năng.
 
@@ -49,10 +49,12 @@ Mỗi PR chứa migration và kiểm thử cho phần nó mở ra. Bật RLS và
 
 ### PH01.4 — Seed, bootstrap admin và nghiệm thu
 
-- [ ] Seed danh mục `levels` và `topics` trong `supabase/seed.sql`. Tách dữ liệu demo phụ thuộc tài khoản thành bước chạy sau seed. Tạo ít nhất một bộ official published, một bộ official draft, một bộ personal, revision nháp và ghi chú riêng để nghiệm thu. Dùng định danh cố định cho dữ liệu demo để chạy lại không nhân bản.
-- [ ] Bootstrap local/test qua hai bước: đăng ký tài khoản thử nghiệm bằng Auth rồi dùng SQL đặc quyền trên DB local/test đổi role đúng Auth user ID trong `account_access`. Hướng dẫn chạy lại sau reset, giữ mật khẩu ngoài Git và xác nhận tài khoản đăng nhập được bằng publishable key.
-- [ ] Tại root, chạy `rtk proxy supabase db reset --local` trên DB thử nghiệm có thể xóa, sau đó chạy bootstrap và nạp dữ liệu demo. Dùng `rtk proxy supabase test db --local` cho kiểm thử SQL/pgTAP và chạy smoke test Auth/Data API bằng publishable key cùng phiên đăng nhập thực. [Kiểm thử Supabase local](https://supabase.com/docs/guides/local-development/testing/overview)
-- [ ] **Nghiệm thu:** Một người khác dựng lại môi trường từ hướng dẫn, chạy được bộ test và tạo được admin thử nghiệm cho PH02. Ghi kết quả lần chạy vào PR bàn giao.
+- [x] Seed danh mục `levels` và `topics` trong `supabase/seed.sql`. Tách dữ liệu demo phụ thuộc tài khoản thành bước chạy sau seed. Tạo ít nhất một bộ official published, một bộ official draft, một bộ personal, revision nháp và ghi chú riêng để nghiệm thu. Dùng định danh cố định cho dữ liệu demo để chạy lại không nhân bản.
+- [x] Bootstrap local/test qua hai bước: đăng ký tài khoản thử nghiệm bằng Auth rồi dùng SQL đặc quyền trên DB local/test đổi role đúng Auth user ID trong `account_access`. Hướng dẫn chạy lại sau reset, giữ mật khẩu ngoài Git và xác nhận tài khoản đăng nhập được bằng publishable key.
+- [x] Tại root, chạy `rtk proxy supabase db reset --local` trên DB thử nghiệm có thể xóa, sau đó chạy bootstrap và nạp dữ liệu demo. Dùng `rtk proxy supabase test db --local` cho kiểm thử SQL/pgTAP và chạy smoke test Auth/Data API bằng publishable key cùng phiên đăng nhập thực. [Kiểm thử Supabase local](https://supabase.com/docs/guides/local-development/testing/overview)
+- [x] **Nghiệm thu:** Một người khác dựng lại môi trường từ hướng dẫn, chạy được bộ test và tạo được admin thử nghiệm cho PH02. Ghi kết quả lần chạy vào PR bàn giao.
+
+**Kết quả local** — CLI 2.117.0 reset thành công trên stack thử nghiệm riêng. Seed, bootstrap và demo chạy lại không nhân bản. pgTAP đạt 133/133, Postman đạt 48/48 assertions qua Auth/Data API thật và advisors không báo vấn đề. Xem [hướng dẫn tái hiện](local-backend.md).
 
 ## Ma trận nghiệm thu quyền
 

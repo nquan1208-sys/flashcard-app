@@ -1,0 +1,47 @@
+$kind: http-request
+name: learner-b
+order: 3000
+method: GET
+url: '{{base_url}}/auth/v1/health'
+headers:
+  apikey: '{{publishable_key}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      pm.test("Local Auth service is healthy", () => pm.response.to.have.status(200));
+      const base = pm.variables.get("base_url");
+      const headers = {apikey: pm.variables.get("publishable_key")};
+      headers.Authorization = "Bearer " + pm.variables.get("other_token");
+      const cases = [
+        ["profiles?id=eq.{{learner_id}}", 200, 0],
+        ["decks?id=eq.14000000-0000-4000-8000-000000000103", 200, 0],
+        ["card_notes?user_id=eq.{{learner_id}}", 200, 0],
+        ["card_progress?user_id=eq.{{learner_id}}", 200, 0],
+        ["study_sessions?id=eq.14000000-0000-4000-8000-000000000301", 200, 0]
+      ];
+      for (const [path, status, expected] of cases) {
+        const isWrite = expected !== null && typeof expected === "object";
+        const request = {
+          url: base + "/rest/v1/" + pm.variables.replaceIn(path),
+          method: isWrite ? "PATCH" : "GET",
+          header: headers
+        };
+        if (isWrite) {
+          request.header = {...headers, "Content-Type": "application/json"};
+          request.body = {mode: "raw", raw: JSON.stringify(expected)};
+        }
+        const response = await pm.sendRequest(request);
+        pm.test(request.method + " " + path, () => {
+          pm.expect(response.code).to.eql(status);
+          if (isWrite || status !== 200) {
+            pm.expect(response.json().code).to.eql("42501");
+          } else if (typeof expected === "number") {
+            pm.expect(response.json()).to.have.lengthOf(expected);
+          } else {
+            const rows = response.json();
+            pm.expect(rows).to.have.lengthOf(1);
+            pm.expect(rows[0]).to.include({role: expected, status: "active"});
+          }
+        });
+      }

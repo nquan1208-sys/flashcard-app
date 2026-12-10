@@ -1,7 +1,6 @@
 # Flutter · Vue · Supabase Starter
 
-Standalone starter for Android/iOS, web, and a local Supabase backend. No business
-logic, sign-in flow, data tables, or linked cloud project is included.
+Flashcard project for Android/iOS, web, and a local Supabase backend.
 
 ## Structure
 
@@ -9,7 +8,7 @@ logic, sign-in flow, data tables, or linked cloud project is included.
 app/        Flutter, Signals, Riverpod, English/Vietnamese, local/dev/prod
 web/        Admin web: Vue 3, TypeScript, Vite, Nuxt UI, Tailwind
 web-user/   User web: independent copy of the web app
-supabase/   Supabase CLI config, empty migrations and seed
+supabase/   Supabase CLI config, backend migrations and seed
 .codex/     Flutter skill for Codex
 .opencode/  Flutter skill for OpenCode
 .vscode/    Launch configurations for three Flutter flavors
@@ -54,10 +53,23 @@ Use the publishable key from the CLI output to configure the app/web. Do not cop
 the entire output into client env files, as it may also contain secret keys. Run
 `rtk proxy supabase stop` at the root to stop this stack while preserving its data.
 
-There is no business schema yet. When needed, create a migration with
-`rtk proxy supabase migration new <name>`, enable RLS on exposed tables, and write
-policies for the required access. Review migrations and seeds from other projects
-before copying them.
+The backend creates the 16 PH01 tables and seeds JLPT levels and sample topics.
+Create the test admin and demo content for PH02 by running this command from
+the repository root after starting Supabase:
+
+```sh
+rtk proxy python3 supabase/bootstrap_demo.py
+```
+
+When the terminal shows `Mật khẩu tài khoản Admin (admin@ph014.example.test):`,
+choose a password, type it, and press Enter. The terminal hides the characters
+as you type. After the script completes, sign in with
+`admin@ph014.example.test` and that password. If the account already exists,
+enter its current password when prompted. The script also prompts for passwords
+for two test learners.
+
+For smoke tests or to grant admin access to your own local email, see the
+[PH01.4 local backend guide](docs/phase-1/local-backend.md).
 
 ## 2. Flutter app
 

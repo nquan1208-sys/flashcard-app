@@ -70,8 +70,30 @@ async function main() {
     await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 1000, deviceScaleFactor: 1, mobile: false })
     await open()
     const routes = await evaluate('NihongoMockup.routes')
+    const routeLink = name => `.review-links a[href="#/${name}"], .review-links a[href^="#/${name}?"]`
+    assert.equal(routes.length, 34)
+    assert.equal(await evaluate('document.fonts.ready.then(() => [...document.fonts].some(font => font.family.includes("Plus Jakarta Sans") && font.status === "loaded"))'), true)
+
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
+    assert.equal(await evaluate('document.activeElement.matches(".skip:focus-visible") && getComputedStyle(document.activeElement).outlineStyle === "solid"'), true)
+
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 })
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 })
+    assert.equal(await evaluate('document.activeElement.id'), 'screen-content')
+    assert.equal(await evaluate('location.hash'), '#/home')
+
+    const due = await evaluate('document.querySelector(".hero .button").innerText')
+    assert.match(due, /Ôn 4 thẻ · N5 · Một ngày ở trường/)
+    await click('.hero .button')
+    assert.match(await text(), /N5 · Một ngày ở trường · 4 thẻ phù hợp/)
+    assert.match(await evaluate('location.hash'), /id=n5&mode=review/)
+    await click(routeLink('settings'))
+    assert.match(await text(), /Ngôn ngữ giao diện\s+Tiếng Việt/)
+    assert.equal(await evaluate('!!document.querySelector("[name=language]")'), false)
+    console.log('✓ local Planz font, keyboard focus, scoped review and Vietnamese settings')
     for (const name of routes) {
-      await click(`.review-links a[href^="#/${name}"]`)
+      await click(routeLink(name))
       const problems = await evaluate(`(() => {
         const issues=[];
         if (!document.querySelector('#screen-content')?.innerText.trim()) issues.push('empty screen');
@@ -92,10 +114,20 @@ async function main() {
     await submit()
     assert.match(await text(), /Từ có Kanji cần có cách đọc/)
     await field('reading', 'がっこう')
+    await evaluate(`(() => {
+      const image = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ncZsAAAAASUVORK5CYII='), c => c.charCodeAt(0))
+      const transfer = new DataTransfer()
+      transfer.items.add(new File([image], 'sample.png', { type: 'image/png' }))
+      const input = document.querySelector('input[type=file]')
+      input.files = transfer.files
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await until('document.querySelector(".upload img")?.naturalWidth === 1', 'local image preview')
     await click('[data-action=preview-draft]')
     assert.match(await text(), /学校/)
     await click('[data-action=preview-flip]')
     assert.match(await text(), /Trường học/)
+    assert.equal(await evaluate('!!document.querySelector(".flashcard img")'), true)
     await click('[data-action=preview-back]')
     assert.equal(await evaluate('document.querySelector("[name=front]").value'), '学校')
     await scenario('save-error'); await submit()
@@ -118,6 +150,21 @@ async function main() {
     await click('#app .top-nav a')
     assert.match(await text(), /Chỉ mình bạn/)
     console.log('✓ private deck → card → deck flow; escaped user text')
+
+    await open('/session-config?id=n5&mode=review')
+    await field('reading', 'hide')
+    await submit()
+    assert.equal(await evaluate('!!document.querySelector(".reading, [data-action=hint]")'), false)
+    await click('[data-action=flip]')
+    assert.match(await text(), /がっこう/)
+    assert.match(await text(), /Ghi chú nội dung/)
+    await click('#app a[href^="#/note"]')
+    await field('note', 'Ghi chú riêng để nhớ trường học')
+    await submit()
+    assert.match(await text(), /Ghi chú nội dung/)
+    assert.doesNotMatch(await text(), /Ghi chú riêng để nhớ trường học/)
+    assert.equal((await getState()).notes['n5-0'], 'Ghi chú riêng để nhớ trường học')
+    console.log('✓ hidden Hiragana, answer and separate personal note')
 
     await open('/session-config?id=n5&mode=new')
     await submit()
@@ -145,7 +192,7 @@ async function main() {
       await click('[data-action=flip]')
       await click('[data-action=rate][data-rating="2"]'); await wait(400)
     }
-    assert.match(await text(), /PHIÊN HỌC HOÀN TẤT/)
+    assert.match(await text(), /Phiên học hoàn tất/)
     console.log('✓ reveal, flip, failed save, double tap, pause/resume and results')
 
     await open('/deck?id=n4')
@@ -249,17 +296,19 @@ async function main() {
       assert.ok((await text()).trim())
     }
     await open('/home')
-    await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 800, deviceScaleFactor: 1, mobile: true })
-    for (const name of routes) {
-      await click(`.review-links a[href^="#/${name}"]`)
-      const overflow = await evaluate('({body:document.body.scrollWidth>innerWidth, screen:document.querySelector(".screen").scrollWidth>document.querySelector(".screen").clientWidth})')
-      assert.deepEqual(overflow, { body: false, screen: false }, `320px overflow: ${name}`)
+    for (const width of [1280, 1024, 768, 375, 320]) {
+      await send('Emulation.setDeviceMetricsOverride', { width, height: 800, deviceScaleFactor: 1, mobile: width <= 375 })
+      for (const name of routes) {
+        await click(routeLink(name))
+        const overflow = await evaluate('({body:document.body.scrollWidth>innerWidth, screen:document.querySelector(".screen").scrollWidth>document.querySelector(".screen").clientWidth})')
+        assert.deepEqual(overflow, { body: false, screen: false }, `${width}px overflow: ${name}`)
+      }
     }
     await open('/profile')
     await field('name', 'あ'.repeat(100)); await submit()
     assert.equal(await evaluate('document.querySelector(".screen").scrollWidth > document.querySelector(".screen").clientWidth'), false, 'long profile name at 320px')
     assert.deepEqual(exceptions, [], 'No uncaught browser exceptions')
-    console.log('✓ review scenarios and all routes at 320px without horizontal overflow')
+    console.log('✓ review scenarios and all routes at 320, 375, 768, 1024 and 1280px without horizontal overflow')
   } finally {
     socket?.close()
     processChrome.kill('SIGTERM')

@@ -1,6 +1,6 @@
 # Nihongo Cards · Mobile MVP mockup
 
-Mockup HTML tương tác cho **34 màn hình**, giao diện tiếng Việt, sáng/tím đồng bộ mockup admin. Không cần package, build step hoặc kết nối mạng.
+Mockup HTML tương tác cho **34 màn hình**, giao diện tiếng Việt theo hệ thiết kế Planz, với nền sáng, thẻ kem đào, nút cam và xanh. Không cần package, build step hoặc kết nối mạng.
 
 ## Mở bản mockup
 
@@ -70,10 +70,11 @@ Nguồn phạm vi: `docs/flashcard-implementation-plan.md` PH03–PH04 và `docs
 
 ## Cấu trúc và kiểm tra
 
-- `index.html`, `style.css`: shell và thiết kế responsive; không tải font từ bên ngoài.
+- `index.html`, `style.css`: khung xem trước, giao diện responsive và các token màu, kiểu chữ, khoảng cách theo Planz.
+- Font Plus Jakarta Sans và giấy phép OFL được đóng gói trong `assets/`. Chữ tiếng Nhật dùng font hệ thống.
 - `mock.js`: dữ liệu/mô hình demo dùng chung với test.
 - `app.js`: màn hình, điều hướng, bản nhập chưa lưu, dialog và tình huống.
-- `assets/study.svg`: minh họa vector cục bộ, dùng cho ảnh bìa/thẻ.
+- `assets/study.svg`: minh họa cục bộ dùng cho ảnh bìa và thẻ mẫu.
 
 Chạy tại repository root:
 
@@ -82,14 +83,12 @@ rtk proxy node --test wireframe/app/mock.test.cjs
 rtk proxy node wireframe/app/dom.test.cjs
 ```
 
-DOM test cần Node 22+ có WebSocket tích hợp và Chrome. Mặc định dùng Chrome trên macOS; đặt `CHROME_PATH` nếu khác. Test tạo profile Chrome tạm, kiểm tra DOM và kích thước bố cục ở 320px, rồi xóa profile. Không chụp ảnh màn hình, không điều khiển trình duyệt đang dùng.
-
-Kết quả kiểm tra ngày 19/11/2026: 11 test mô hình đạt; 34 route có nội dung, nhãn form và liên kết hợp lệ. DOM test chạy các luồng học/tạo nội dung/tài khoản, kiểm tra chống nhấn đánh giá lặp, lỗi lưu/thử lại, tiếp tục sau xác thực lại, reset/lưu trữ/khôi phục và bố cục 320px.
+DOM test cần Node 22+ có WebSocket tích hợp và Chrome. Mặc định dùng Chrome trên macOS; đặt `CHROME_PATH` nếu khác. Test tạo profile Chrome tạm, kiểm tra DOM và bố cục ở 320, 375, 768, 1024 và 1280px, rồi xóa profile. Không chụp ảnh màn hình, không điều khiển trình duyệt đang dùng.
 
 ## Giới hạn
 
 - Không API, auth thật, upload thật, email thật, backend SRS hoặc đồng bộ đa thiết bị. Khoảng ôn 10 phút/1/3/7 ngày chỉ minh họa.
 - Dữ liệu, mật khẩu giả và ảnh chọn từ máy chỉ tồn tại trong bộ nhớ trang. Tải lại mất mọi thay đổi. Quyền riêng tư chỉ được minh họa, không phải kiểm thử phân quyền backend.
-- Giao diện chỉ có bản tiếng Việt. Chọn English lưu thiết lập giả và có ghi chú rõ, chưa đổi ngôn ngữ toàn bộ mockup.
+- Tiếng Việt là ngôn ngữ giao diện khả dụng trong bản demo.
 - Không dựng yêu thích, báo lỗi, quản lý phiên đăng nhập khác, AI, offline, thanh toán hoặc chia sẻ cộng đồng. Không thay đổi Flutter, web người học, admin hay hosted project.
 - Chưa xác minh hình thức bằng screenshot, trên thiết bị thật hoặc trình duyệt ngoài Chrome.

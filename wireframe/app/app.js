@@ -32,7 +32,7 @@
   const notice = (text, type = '') => `<div class="notice ${type}">${text}</div>`
   const progressBar = (n, total) => `<div class="progress-track"><span style="width:${total ? Math.min(100, n / total * 100) : 0}%"></span></div>`
   function heading(title, back = 'home', values = {}) { return `<header class="top-nav"><a class="back" href="${href(back, values)}" aria-label="Quay lại">‹</a><h1>${esc(title)}</h1></header>` }
-  function intro(title, text, eyebrow = '') { return `<div class="page-intro">${eyebrow ? `<p class="eyebrow">${esc(eyebrow)}</p>` : ''}<h2>${esc(title)}</h2><p>${esc(text)}</p></div>` }
+  function intro(title, text, eyebrow = '') { return `<div class="page-intro">${eyebrow ? `<p class="eyebrow">${esc(eyebrow)}</p>` : ''}<h2>${esc(title)}</h2>${text ? `<p>${esc(text)}</p>` : ''}</div>` }
   function empty(title, text, cta = link('discover', 'Khám phá bộ thẻ')) { return `<div class="empty"><div class="empty-symbol" aria-hidden="true">あ</div><h2>${esc(title)}</h2><p>${esc(text)}</p>${cta}</div>` }
   const field = (key, label, value = '', type = 'text', help = '') => `<div class="field"><label for="${key}">${label}</label>${type === 'textarea' ? `<textarea id="${key}" name="${key}" rows="3" aria-describedby="${key}-error">${esc(value)}</textarea>` : `<input id="${key}" name="${key}" type="${type}" value="${esc(value)}" ${type === 'password' ? 'autocomplete="off"' : ''} aria-describedby="${key}-error">`}<p class="field-error" id="${key}-error"></p>${help ? `<p class="field-help">${help}</p>` : ''}</div>`
   const select = (key, label, options, value) => `<div class="field"><label for="${key}">${label}</label><select id="${key}" name="${key}" aria-describedby="${key}-error">${options.map(([v, t]) => `<option value="${esc(v)}" ${String(value) === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select><p class="field-error" id="${key}-error"></p></div>`
@@ -53,22 +53,40 @@
   }
   function tabs(scope) { return `<div class="tabs">${[['library', 'Đang học'], ['mine', 'Tự tạo'], ['archived', 'Lưu trữ']].map(([v, t]) => `<a href="${href('library', { scope: v })}" ${scope === v ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</div>` }
   function filters() {
-    return `<form data-form="filter"><label class="search"><span aria-hidden="true">⌕</span><input name="query" type="search" value="${esc(current.params.get('query') || '')}" placeholder="Tìm bộ thẻ bạn muốn học…" aria-label="Tìm bộ thẻ"><button class="icon-button" aria-label="Tìm kiếm" type="submit">→</button></label><div class="filter-row"><select name="level" aria-label="Lọc cấp độ"><option value="">Tất cả cấp độ</option>${levels.map(([v]) => `<option ${current.params.get('level') === v ? 'selected' : ''}>${v}</option>`).join('')}</select><select name="topic" aria-label="Lọc chủ đề"><option value="">Tất cả chủ đề</option>${topics.map(([v]) => `<option ${current.params.get('topic') === v ? 'selected' : ''}>${v}</option>`).join('')}</select></div></form>`
+    return `<form data-form="filter"><div class="search"><span aria-hidden="true">⌕</span><input name="query" type="search" value="${esc(current.params.get('query') || '')}" placeholder="Tìm bộ thẻ bạn muốn học…" aria-label="Tìm bộ thẻ"><button class="icon-button" aria-label="Tìm kiếm" type="submit">→</button></div><div class="filter-row"><select name="level" aria-label="Lọc cấp độ"><option value="">Tất cả cấp độ</option>${levels.map(([v]) => `<option ${current.params.get('level') === v ? 'selected' : ''}>${v}</option>`).join('')}</select><select name="topic" aria-label="Lọc chủ đề"><option value="">Tất cả chủ đề</option>${topics.map(([v]) => `<option ${current.params.get('topic') === v ? 'selected' : ''}>${v}</option>`).join('')}</select></div></form>`
   }
   function home() {
-    const s = M.stats(state)
+    const stats = M.stats(state)
     const dueDeck = state.decks.find(d => M.progress(state, d).due > 0)
-    const session = state.session && !state.session.completed ? state.session : null
-    return `<div class="greeting"><div><p>Chào buổi sáng, ${esc(state.user.name)} ☀</p><h1>Hôm nay, học gì nhỉ?</h1></div>${link('personal', avatar(), {}, '')}</div><section class="hero"><span class="eyebrow">MỖI NGÀY MỘT CHÚT TIẾN BỘ</span><h2>${s.due} thẻ đang đợi bạn</h2><p>Dành một khoảng nhỏ hôm nay để nhớ thêm thật nhiều.</p>${s.due ? link('session-config', 'Ôn hôm nay <span aria-hidden="true">→</span>', { id: dueDeck.id, mode: 'review' }) : link('discover', 'Tìm điều mới để học →')}</section><div class="stats-row"><div class="stat"><span class="stat-symbol" aria-hidden="true">♨</span><strong>${s.streak}</strong><small>Ngày liên tiếp</small></div><div class="stat"><span class="stat-symbol" aria-hidden="true">▧</span><strong>${s.learned}</strong><small>Thẻ đã học</small></div><div class="stat"><span class="stat-symbol" aria-hidden="true">✧</span><strong>${s.today}</strong><small>Lượt hôm nay</small></div></div>${session ? `<div class="resume"><span class="pill">PHIÊN ĐANG DỞ</span><p>${esc(M.deckById(state, session.deckId).title)} · ${session.index}/${session.cards.length} thẻ đã hoàn thành</p>${button('resume', 'Tiếp tục từ thẻ chưa lưu →', 'text-link')}</div>` : `<div class="resume"><span class="pill">NHỊP HỌC CỦA BẠN</span><p>Chỉ cần vài phút. Bắt đầu với một bộ quen thuộc nhé.</p></div>`}<div class="section-title"><h2>Bộ đang học</h2>${link('library', 'Xem tất cả →', {}, 'text-link')}</div><div class="deck-list">${state.decks.filter(d => d.enrolled && !d.archived && !d.withdrawn).slice(0, 2).map(deckItem).join('')}</div><div class="section-title"><h2>Gợi ý cho bạn</h2><span class="pill gray">N4</span></div>${deckItem(state.decks[1])}`
+    const reviewAction = dueDeck
+      ? link('session-config', `Ôn ${M.progress(state, dueDeck).due} thẻ · ${esc(dueDeck.title)}`, { id: dueDeck.id, mode: 'review' })
+      : link('discover', 'Khám phá bộ thẻ')
+    const session = state.session && !state.session.completed && state.session.mode !== 'trial' ? state.session : null
+    const enrolled = state.decks.filter(d => d.enrolled && !d.archived && !d.withdrawn)
+
+    return `<header class="greeting"><div><p>Chào ${esc(state.user.name)}</p><h1>Trang chủ</h1></div>
+      <a href="${href('personal')}" aria-label="Cá nhân">${avatar()}</a></header>
+      <section class="hero">
+        <h2>${stats.due ? `${stats.due} thẻ đến hạn` : 'Chưa có thẻ đến hạn'}</h2>
+        ${reviewAction}
+      </section>
+      ${session ? `<section class="resume"><h2>Phiên đang dở</h2><p>${esc(M.deckById(state, session.deckId).title)} · ${session.index}/${session.cards.length} thẻ đã hoàn thành</p>${button('resume', 'Tiếp tục học', 'text-link')}</section>` : ''}
+      <div class="stats-row">
+        <div class="stat"><strong>${stats.streak}</strong><small>Ngày liên tiếp</small></div>
+        <div class="stat"><strong>${stats.learned}</strong><small>Thẻ đã học</small></div>
+        <div class="stat"><strong>${stats.today}</strong><small>Lượt hôm nay</small></div>
+      </div>
+      <div class="section-title"><h2>Bộ đang học</h2>${link('library', 'Xem thư viện', {}, 'text-link')}</div>
+      <div class="deck-list">${enrolled.length ? enrolled.slice(0, 2).map(deckItem).join('') : notice('Thêm bộ thẻ vào thư viện để bắt đầu học.')}</div>`
   }
   function discover() {
     const list = M.filterDecks(state, { scope: 'discover', query: current.params.get('query') || '', level: current.params.get('level') || '', topic: current.params.get('topic') || '' })
-    return `${intro('Mở một thế giới mới.', 'Chọn một bộ thẻ. Bắt đầu một hành trình.', 'KHÁM PHÁ')}${filters()}<p class="result-count">${list.length} bộ thẻ chính thức</p><div class="deck-list">${list.length ? list.map(deckItem).join('') : empty('Chưa tìm thấy bộ phù hợp', 'Thử một từ khóa khác hoặc xóa bộ lọc.', link('discover', 'Xóa bộ lọc', {}, 'button secondary'))}</div>${!state.signedIn ? notice('Bạn đang khám phá với tư cách khách. Học thử trước khi tạo tài khoản nhé.') : ''}`
+    return `${intro('Khám phá', 'Tìm bộ thẻ chính thức theo cấp độ hoặc chủ đề.')}${filters()}<p class="result-count">${list.length} bộ thẻ chính thức</p><div class="deck-list">${list.length ? list.map(deckItem).join('') : empty('Chưa tìm thấy bộ phù hợp', 'Thử một từ khóa khác hoặc xóa bộ lọc.', link('discover', 'Xóa bộ lọc', {}, 'button secondary'))}</div>${!state.signedIn ? notice('Bạn đang khám phá với tư cách khách. Học thử trước khi tạo tài khoản nhé.') : ''}`
   }
   function library() {
     const scope = current.params.get('scope') || 'library'
     const list = M.filterDecks(state, { scope, query: current.params.get('query') || '', level: current.params.get('level') || '', topic: current.params.get('topic') || '' })
-    return `${intro('Thư viện của bạn', 'Những điều đang học, những điều muốn nhớ.', 'GÓC HỌC TẬP')}${tabs(scope)}${filters()}<div class="deck-list">${list.length ? list.map(deckItem).join('') : empty(scope === 'archived' ? 'Chưa có bộ lưu trữ' : 'Một khởi đầu mới', 'Tìm bộ phù hợp hoặc tự tạo bộ thẻ đầu tiên.', link('discover', 'Khám phá bộ thẻ') + link('deck-form', 'Tạo bộ riêng', {}, 'button secondary'))}</div>${scope !== 'archived' ? `<div class="actions">${link('deck-form', '＋ Tạo bộ thẻ riêng', {}, 'button secondary')}</div>` : notice('Lưu trữ giữ lại tiến độ. Khôi phục bộ không tự mở lại các thẻ đã lưu trữ riêng.')}`
+    return `${intro('Thư viện', 'Xem bộ đang học, bộ tự tạo và bộ đã lưu trữ.')}${tabs(scope)}${filters()}<div class="deck-list">${list.length ? list.map(deckItem).join('') : empty(scope === 'archived' ? 'Chưa có bộ lưu trữ' : 'Một khởi đầu mới', 'Tìm bộ phù hợp hoặc tự tạo bộ thẻ đầu tiên.', link('discover', 'Khám phá bộ thẻ') + link('deck-form', 'Tạo bộ riêng', {}, 'button secondary'))}</div>${scope !== 'archived' ? `<div class="actions">${link('deck-form', '＋ Tạo bộ thẻ riêng', {}, 'button secondary')}</div>` : notice('Lưu trữ giữ lại tiến độ. Khôi phục bộ không tự mở lại các thẻ đã lưu trữ riêng.')}`
   }
   function deckView() {
     const d = deck(), p = M.progress(state, d)
@@ -110,7 +128,7 @@
   function studyCard(c, flipped, settings, hint, preview = false) {
     const front = settings.front === 'meaning' ? c.meaning : settings.front === 'image' ? '' : c.front
     const showReading = flipped || settings.reading === 'show' || hint
-    return `<article class="flashcard"><p class="eyebrow">${flipped ? 'MẶT SAU · ĐÁP ÁN' : 'BẠN CÒN NHỚ TỪ NÀY?'}</p>${!flipped && c.image && (settings.front === 'image' || !c.front) ? `<img src="${esc(c.image)}" alt="Hình gợi ý cho thẻ">` : `<h2 class="word japanese">${esc(flipped ? c.front : front || 'Thẻ ảnh')}</h2>`}${showReading && c.reading && (flipped || settings.front === 'japanese') ? `<p class="reading japanese">${esc(c.reading)}</p>` : ''}${!flipped && settings.reading === 'tap' && !hint && c.reading && settings.front === 'japanese' ? button(preview ? 'preview-hint' : 'hint', '◉ Hiện cách đọc', 'hint-button') : ''}${flipped ? `<p class="meaning">${esc(c.meaning)}</p>${c.image ? `<img src="${esc(c.image)}" alt="Minh họa nội dung thẻ">` : ''}${c.example ? `<p class="example japanese">${esc(c.example)}${c.exampleReading ? `<small>${esc(c.exampleReading)}</small>` : ''}<small>${esc(c.translation)}</small></p>` : ''}` : ''}</article>${flipped && c.contentNote ? notice(`<strong>Ghi chú nội dung</strong><br>${esc(c.contentNote)}`) : ''}`
+    return `<article class="flashcard"><p class="eyebrow">${flipped ? 'Đáp án' : 'Mặt trước'}</p>${!flipped && c.image && (settings.front === 'image' || !c.front) ? `<img src="${esc(c.image)}" alt="Hình gợi ý cho thẻ">` : `<h2 class="word japanese">${esc(flipped ? c.front : front || 'Thẻ ảnh')}</h2>`}${showReading && c.reading && (flipped || settings.front === 'japanese') ? `<p class="reading japanese">${esc(c.reading)}</p>` : ''}${!flipped && settings.reading === 'tap' && !hint && c.reading && settings.front === 'japanese' ? button(preview ? 'preview-hint' : 'hint', 'Hiện cách đọc', 'hint-button') : ''}${flipped ? `<p class="meaning">${esc(c.meaning)}</p>${c.image ? `<img src="${esc(c.image)}" alt="Minh họa nội dung thẻ">` : ''}${c.example ? `<p class="example japanese">${esc(c.example)}${c.exampleReading ? `<small>${esc(c.exampleReading)}</small>` : ''}<small>${esc(c.translation)}</small></p>` : ''}` : ''}</article>${flipped && c.contentNote ? notice(`<strong>Ghi chú nội dung</strong><br>${esc(c.contentNote)}`) : ''}`
   }
   function ensureDemoSession(trial = false) {
     if (!state.session || state.session.completed || (state.session.mode === 'trial') !== trial) M.startSession(state, 'n5', trial ? 'trial' : 'new', state.settings)
@@ -125,7 +143,7 @@
     const d = M.deckById(state, s.deckId), c = d.cards.find(x => x.id === s.cards[s.index])
     if (!c || c.archived || d.withdrawn) return empty('Thẻ không còn khả dụng', 'Nội dung đã được gỡ. Quay lại thư viện để chọn bộ khác.', link('library', 'Về thư viện'))
     const flipped = s.flipped || current.name === 'answer'
-    return `<div class="study-context"><span>${trial ? 'HỌC THỬ · KHÔNG LƯU TIẾN ĐỘ' : s.mode === 'review' ? 'ÔN ĐẾN HẠN' : s.mode === 'practice' ? 'LUYỆN TỰ DO' : 'HỌC THẺ MỚI'}</span><span>${s.index + 1} / ${s.cards.length}</span></div>${progressBar(s.index, s.cards.length)}<p class="result-count">${esc(d.title)}</p>${studyCard(c, flipped, s.settings, s.hint)}${flipped ? `<p class="study-tip">${trial ? 'Trải nghiệm thử không thay đổi lịch ôn của bạn.' : 'Bạn nhớ từ này ở mức nào? Tự đánh giá nhé.'}</p>${trial ? button('trial-next', 'Thẻ tiếp theo →') : `<div class="ratings">${labels.map((t, i) => button('rate', `${t}<small>${['10 phút', '1 ngày', '3 ngày', '7 ngày'][i]} · demo</small>`, 'rating', `data-rating="${i}"`)).join('')}</div>`}` : `<p class="study-tip">Tự nhớ trước. Chạm để khám phá đáp án.</p>${button('flip', 'Lật thẻ <span aria-hidden="true">↻</span>')}`}${!trial && flipped ? `<div class="actions">${link('note', '✎ Ghi chú của tôi', { id: d.id, card: c.id, from: 'study' }, 'button outline')}</div>` : ''}${!trial ? button('pause', 'Tạm dừng phiên học', 'text-link') : link('deck', 'Kết thúc học thử', { id: d.id }, 'text-link')}`
+    return `<div class="study-context"><span>${trial ? 'HỌC THỬ · KHÔNG LƯU TIẾN ĐỘ' : s.mode === 'review' ? 'ÔN ĐẾN HẠN' : s.mode === 'practice' ? 'LUYỆN TỰ DO' : 'HỌC THẺ MỚI'}</span><span>${s.index + 1} / ${s.cards.length}</span></div>${progressBar(s.index, s.cards.length)}<p class="result-count">${esc(d.title)}</p>${studyCard(c, flipped, s.settings, s.hint)}${flipped ? `<p class="study-tip">${trial ? 'Trải nghiệm thử không thay đổi lịch ôn của bạn.' : 'Bạn nhớ từ này ở mức nào? Tự đánh giá nhé.'}</p>${trial ? button('trial-next', 'Thẻ tiếp theo →') : `<div class="ratings">${labels.map((t, i) => button('rate', `${t}<small>${['10 phút', '1 ngày', '3 ngày', '7 ngày'][i]} · demo</small>`, 'rating', `data-rating="${i}"`)).join('')}</div>`}` : `<p class="study-tip">Thử nhớ đáp án trước khi lật thẻ.</p>${button('flip', 'Lật thẻ <span aria-hidden="true">↻</span>')}`}${!trial && flipped ? `<div class="actions">${link('note', '✎ Ghi chú của tôi', { id: d.id, card: c.id, from: 'study' }, 'button outline')}</div>` : ''}${!trial ? button('pause', 'Tạm dừng phiên học', 'text-link') : link('deck', 'Kết thúc học thử', { id: d.id }, 'text-link')}`
   }
   function preview() {
     const c = (current.params.has('draft') && ui.previewCard) || card() || M.activeCards(state.decks[0])[0]
@@ -139,7 +157,7 @@
     const ratings = real ? s.ratings : [0, 1, 2, 2, 3].map((rating, i) => ({ cardId: `example-${i}`, rating }))
     const d = real ? M.deckById(state, s.deckId) : deck()
     if (trial) return `<div class="result-medal" aria-hidden="true">✧</div><div class="center">${intro('Một khởi đầu thật đẹp!', `${real ? ratings.length : 5} thẻ thử · một bước gần tiếng Nhật hơn.`, 'HỌC THỬ HOÀN TẤT')}</div>${notice('Lượt thử không được chuyển thành tiến độ chính thức. Đăng nhập để thêm bộ và bắt đầu học.')}<div class="actions">${state.signedIn ? button('enroll', 'Thêm bộ & bắt đầu học', 'button', `data-deck="${d.id}"`) : link('register', 'Tạo tài khoản miễn phí')}${link('deck', 'Xem lại bộ thẻ', { id: d.id }, 'button secondary')}</div>`
-    return `${!real ? notice('Kết quả minh họa để review bố cục. Không cộng vào tiến độ của bạn.') : ''}<div class="result-medal" aria-hidden="true">✓</div><div class="center">${intro('Bạn đã làm rất tốt.', 'Một khoảng nhỏ hôm nay. Một bước tiến ngày mai.', 'PHIÊN HỌC HOÀN TẤT')}</div><div class="stats-row"><div class="stat"><strong>${new Set(ratings.map(r => r.cardId)).size}</strong><small>Thẻ hoàn thành</small></div><div class="stat"><strong>${ratings.length}</strong><small>Lượt đánh giá</small></div><div class="stat"><strong>${M.progress(state, d).due}</strong><small>Còn đến hạn</small></div></div><div class="rating-summary">${labels.map((t, i) => { const n = ratings.filter(r => r.rating === i).length; return `<div><span>${t}</span>${progressBar(n, ratings.length)}<strong>${n}</strong></div>` }).join('')}</div>${notice(real && s.mode === 'practice' ? 'Luyện tự do không cập nhật lịch ôn chính thức.' : 'Kết quả là mức nhớ bạn tự đánh giá, không phải tỷ lệ trả lời đúng.')}<div class="actions">${link('home', 'Về trang chủ')}${link('deck-progress', 'Xem tiến độ bộ này', { id: d.id }, 'button secondary')}</div>`
+    return `${!real ? notice('Kết quả minh họa để review bố cục. Không cộng vào tiến độ của bạn.') : ''}<div class="result-medal" aria-hidden="true">✓</div><div class="center">${intro('Phiên học hoàn tất', '')}</div><div class="stats-row"><div class="stat"><strong>${new Set(ratings.map(r => r.cardId)).size}</strong><small>Thẻ hoàn thành</small></div><div class="stat"><strong>${ratings.length}</strong><small>Lượt đánh giá</small></div><div class="stat"><strong>${M.progress(state, d).due}</strong><small>Còn đến hạn</small></div></div><div class="rating-summary">${labels.map((t, i) => { const n = ratings.filter(r => r.rating === i).length; return `<div><span>${t}</span>${progressBar(n, ratings.length)}<strong>${n}</strong></div>` }).join('')}</div>${notice(real && s.mode === 'practice' ? 'Luyện tự do không cập nhật lịch ôn chính thức.' : 'Kết quả là mức nhớ bạn tự đánh giá, không phải tỷ lệ trả lời đúng.')}<div class="actions">${link('home', 'Về trang chủ')}${link('deck-progress', 'Xem tiến độ bộ này', { id: d.id }, 'button secondary')}</div>`
   }
   function paused() {
     if (!state.session && state.signedIn) { ensureDemoSession(false); if (state.session) state.session.paused = true }
@@ -161,7 +179,7 @@
   }
   function progress() {
     const s = M.stats(state)
-    return `${intro('Từng ngày một, bạn tiến xa.', 'Mỗi lượt học được ghi nhận là một nỗ lực đáng nhớ.', 'TIẾN ĐỘ HỌC TẬP')}<section class="hero"><span class="eyebrow">CHUỖI NGÀY HỌC</span><h2>${s.streak} ngày liên tiếp ♨</h2><p>Giữ nhịp học nhỏ, đều đặn mỗi ngày.</p></section><div class="stats-row"><div class="stat"><strong>${s.learned}</strong><small>Thẻ đã học</small></div><div class="stat"><strong>${s.reviews}</strong><small>Lượt ôn hiện tại</small></div><div class="stat"><strong>${s.due}</strong><small>Đến hạn</small></div></div><div class="section-title"><h2>7 ngày gần đây</h2><span class="pill gray">Lượt đánh giá</span></div>${chart()}<div class="section-title"><h2>Theo bộ thẻ</h2>${link('history', 'Lịch sử →', {}, 'text-link')}</div><div class="deck-list">${state.decks.filter(d => d.enrolled && !d.archived).map(d => `<a href="${href('deck-progress', { id: d.id })}" class="deck-item"><div class="deck-info"><h3>${esc(d.title)}</h3>${progressBar(M.progress(state, d).learned, M.progress(state, d).total)}<p>${M.progress(state, d).learned}/${M.progress(state, d).total} thẻ đã học</p></div><span aria-hidden="true">›</span></a>`).join('')}</div>${notice('Tiến độ hiện tại tính từ lần reset gần nhất. Biểu đồ và lịch sử vẫn giữ các lượt trước reset.')}`
+    return `${intro('Tiến độ học', '')}<section class="hero"><span class="eyebrow">CHUỖI NGÀY HỌC</span><h2>${s.streak} ngày liên tiếp</h2></section><div class="stats-row"><div class="stat"><strong>${s.learned}</strong><small>Thẻ đã học</small></div><div class="stat"><strong>${s.reviews}</strong><small>Lượt ôn hiện tại</small></div><div class="stat"><strong>${s.due}</strong><small>Đến hạn</small></div></div><div class="section-title"><h2>7 ngày gần đây</h2><span class="pill gray">Lượt đánh giá</span></div>${chart()}<div class="section-title"><h2>Theo bộ thẻ</h2>${link('history', 'Lịch sử →', {}, 'text-link')}</div><div class="deck-list">${state.decks.filter(d => d.enrolled && !d.archived).map(d => `<a href="${href('deck-progress', { id: d.id })}" class="deck-item"><div class="deck-info"><h3>${esc(d.title)}</h3>${progressBar(M.progress(state, d).learned, M.progress(state, d).total)}<p>${M.progress(state, d).learned}/${M.progress(state, d).total} thẻ đã học</p></div><span aria-hidden="true">›</span></a>`).join('')}</div>${notice('Tiến độ hiện tại tính từ lần reset gần nhất. Biểu đồ và lịch sử vẫn giữ các lượt trước reset.')}`
   }
   function history() {
     const list = state.events.slice().reverse()
@@ -182,7 +200,8 @@
   }
   function settings() {
     const v = values(state.user)
-    return `${intro('Theo nhịp sống của bạn', 'Múi giờ dùng để nhóm ngày học, không thay đổi thời điểm ôn đã lưu.')}${form('settings', select('timezone', 'Múi giờ', [['Asia/Ho_Chi_Minh', 'Việt Nam · UTC+7'], ['Asia/Tokyo', 'Nhật Bản · UTC+9'], ['UTC', 'UTC']], v.timezone) + select('language', 'Ngôn ngữ giao diện', [['vi', 'Tiếng Việt'], ['en', 'English · xem ghi chú']], v.language) + notice('Bộ mockup trình bày bằng tiếng Việt. Lựa chọn English chỉ mô phỏng lưu thiết lập, chưa có bản dịch giao diện.'))}`
+    const timezone = select('timezone', 'Múi giờ', [['Asia/Ho_Chi_Minh', 'Việt Nam · UTC+7'], ['Asia/Tokyo', 'Nhật Bản · UTC+9'], ['UTC', 'UTC']], v.timezone)
+    return `${intro('Thiết lập chung', 'Múi giờ dùng để nhóm ngày học và giữ nguyên thời điểm ôn đã lưu.')}${form('settings', timezone + '<div class="field"><span class="field-label">Ngôn ngữ giao diện</span><div class="readonly">Tiếng Việt</div></div>')}`
   }
   function studySettings() { return `${intro('Học theo cách của bạn', 'Thiết lập mặc định cho phiên mới. Phiên đang học giữ nguyên lựa chọn ban đầu.')}${form('study-settings', studyOptions(values(state.settings)), 'Lưu thiết lập mặc định')}` }
   function auth() {
@@ -232,7 +251,7 @@
   function review() {
     const groups = [...new Set(routes.map(r => r[2]))]
     $('#review').className = `review ${ui.reviewOpen ? 'is-open' : ''}`
-    $('#review').innerHTML = `<button class="mobile-review" type="button" data-action="toggle-review" aria-expanded="${ui.reviewOpen}"><span>NIHONGO · DANH MỤC ${routes.length} MÀN</span><span>${ui.reviewOpen ? 'Đóng −' : 'Review ＋'}</span></button><div class="review-body"><div class="review-brand"><span class="brand-glyph">日</span>Nihongo Cards</div><p>Mobile MVP / Bản thiết kế tương tác<br>Chọn màn hình và tình huống để review.</p><label class="review-label" for="scenario">TÌNH HUỐNG XEM TRƯỚC</label><select id="scenario">${scenarios.map(([v, t]) => `<option value="${v}" ${ui.scenario === v ? 'selected' : ''}>${t}</option>`).join('')}</select><p class="review-footer">Tình huống áp dụng màn hiện tại. “Lưu thất bại” xuất hiện khi thực hiện thao tác lưu; link hết hạn áp dụng luồng mật khẩu.</p><div class="review-buttons">${button('guest', 'Xem khách', '')}${button('demo-user', 'Người học', '')}</div><div class="review-buttons">${button('reset-demo', '↻ Reset dữ liệu mẫu', '')}</div>${groups.map(group => `<details open><summary>${group}</summary><nav class="review-links" aria-label="${group}">${routes.filter(r => r[2] === group).map(([name, title]) => `<a href="${href(name, routeParams(name))}" ${current.name === name ? 'aria-current="page"' : ''}>${esc(title)}</a>`).join('')}</nav></details>`).join('')}<div class="review-footer">Tiếng Việt · Light / Violet<br>Không gọi API · Tải lại sẽ reset.<br>Chỉ dùng dữ liệu và mật khẩu demo.</div></div>`
+    $('#review').innerHTML = `<button class="mobile-review" type="button" data-action="toggle-review" aria-expanded="${ui.reviewOpen}"><span>Nihongo Cards · ${routes.length} màn</span><span>${ui.reviewOpen ? 'Đóng −' : 'Review ＋'}</span></button><div class="review-body"><div class="review-brand"><span class="brand-glyph">日</span>Nihongo Cards</div><p>Mobile MVP / Bản thiết kế tương tác<br>Chọn màn hình và tình huống để review.</p><label class="review-label" for="scenario">TÌNH HUỐNG XEM TRƯỚC</label><select id="scenario">${scenarios.map(([v, t]) => `<option value="${v}" ${ui.scenario === v ? 'selected' : ''}>${t}</option>`).join('')}</select><p class="review-footer">Tình huống áp dụng màn hiện tại. “Lưu thất bại” xuất hiện khi thực hiện thao tác lưu; link hết hạn áp dụng luồng mật khẩu.</p><div class="review-buttons">${button('guest', 'Xem khách', '')}${button('demo-user', 'Người học', '')}</div><div class="review-buttons">${button('reset-demo', '↻ Reset dữ liệu mẫu', '')}</div>${groups.map(group => `<details open><summary>${group}</summary><nav class="review-links" aria-label="${group}">${routes.filter(r => r[2] === group).map(([name, title]) => `<a href="${href(name, routeParams(name))}" ${current.name === name ? 'aria-current="page"' : ''}>${esc(title)}</a>`).join('')}</nav></details>`).join('')}<div class="review-footer">Tải lại trang để khôi phục dữ liệu mẫu.<br>Chỉ nhập thông tin demo.</div></div>`
   }
   function bottomNav() {
     const active = ['history', 'deck-progress'].includes(current.name) ? 'progress' : current.name
@@ -394,7 +413,7 @@
       const image = ui.drafts[draftKey()]?.avatar ?? state.user.avatar
       return commit(() => { state.user.name = data.name.trim(); state.user.avatar = image; go('personal'); toast('Đã lưu hồ sơ.') })
     }
-    if (kind === 'settings') return commit(() => { state.user.timezone = data.timezone; state.user.language = data.language; go('personal'); toast('Đã lưu thiết lập chung.') })
+    if (kind === 'settings') return commit(() => { state.user.timezone = data.timezone; go('personal'); toast('Đã lưu thiết lập chung.') })
     if (kind === 'delete-account') {
       const errors = {}
       if (data.current !== 'demo1234') errors.current = 'Dùng mật khẩu demo1234 để xác thực lại.'
@@ -404,6 +423,7 @@
     }
   }
   const actions = {
+    'skip-to-content': () => $('#screen-content').focus(),
     'toggle-review': () => { ui.reviewOpen = !ui.reviewOpen; review() },
     'cancel-modal': () => { $('#dialog').close(); ui.modalAction = null },
     'confirm-modal': () => { const fn = ui.modalAction; ui.modalAction = null; $('#dialog').close(); fn?.() },
@@ -457,7 +477,7 @@
   }
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-action]')
-    if (b) { if (b.disabled) return; e.preventDefault(); if (ui.busy && !['cancel-modal', 'toggle-review'].includes(b.dataset.action)) return; actions[b.dataset.action]?.(b); return }
+    if (b) { if (b.disabled) return; e.preventDefault(); if (ui.busy && !['cancel-modal', 'toggle-review', 'skip-to-content'].includes(b.dataset.action)) return; actions[b.dataset.action]?.(b); return }
     const a = e.target.closest('a[href^="#/"]')
     if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
     e.preventDefault()

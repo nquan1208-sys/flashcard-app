@@ -1,6 +1,9 @@
 /* In-memory demo model. No network, storage, auth or production scheduling. */
 ;(function (root) {
   'use strict'
+  const studyImage = typeof document === 'undefined'
+    ? 'assets/study.svg'
+    : new URL('assets/study.svg', document.currentScript.src).href
   const cards = [
     ['学校', 'がっこう', 'Trường học', '毎日、学校へ行きます。', 'まいにち、がっこうへいきます。', 'Mỗi ngày tôi đến trường.'],
     ['先生', 'せんせい', 'Giáo viên', '田中さんは先生です。', 'たなかさんはせんせいです。', 'Anh Tanaka là giáo viên.'],
@@ -10,7 +13,7 @@
     ['図書館', 'としょかん', 'Thư viện', '図書館で本を借ります。', 'としょかんでほんをかります。', 'Tôi mượn sách ở thư viện.'],
     ['ありがとう', '', 'Cảm ơn', 'ありがとうございます。', '', 'Xin cảm ơn.'],
     ['ノート', 'ノート', 'Vở ghi', 'ノートに書きます。', 'ノートにかきます。', 'Tôi viết vào vở.'],
-  ].map((c, i) => ({ id: `n5-${i}`, type: 'vocab', front: c[0], reading: c[1], meaning: c[2], example: c[3], exampleReading: c[4], translation: c[5], contentNote: i === 0 ? '学校 thường dùng để chỉ trường học nói chung.' : '', image: i === 4 ? 'assets/study.svg' : '', archived: false }))
+  ].map((c, i) => ({ id: `n5-${i}`, type: 'vocab', front: c[0], reading: c[1], meaning: c[2], example: c[3], exampleReading: c[4], translation: c[5], contentNote: i === 0 ? '学校 thường dùng để chỉ trường học nói chung.' : '', image: i === 4 ? studyImage : '', archived: false }))
   const n4 = [
     ['会議', 'かいぎ', 'Cuộc họp'], ['準備', 'じゅんび', 'Chuẩn bị'], ['予定', 'よてい', 'Dự định'], ['連絡', 'れんらく', 'Liên lạc'], ['経験', 'けいけん', 'Kinh nghiệm'],
   ].map((c, i) => ({ id: `n4-${i}`, type: 'vocab', front: c[0], reading: c[1], meaning: c[2], example: '', exampleReading: '', translation: '', contentNote: '', image: '', archived: false }))
@@ -23,8 +26,8 @@
       signedIn: true, returnTo: '', nextId: 1,
       settings: { reading: 'tap', front: 'japanese', count: 5, order: 'original' },
       decks: [
-        { id: 'n5', title: 'N5 · Một ngày ở trường', description: 'Những từ đầu tiên cho hành trình tiếng Nhật của bạn. Cùng học về trường lớp, bạn bè và những điều thân quen.', level: 'N5', topic: 'Trường học', owned: false, enrolled: true, archived: false, withdrawn: false, cover: 'assets/study.svg', cards: clone(cards) },
-        { id: 'n4', title: 'N4 · Chuyện công việc', description: 'Tự tin hơn với những từ thường gặp trong công việc hằng ngày.', level: 'N4', topic: 'Công việc', owned: false, enrolled: false, archived: false, withdrawn: false, cover: 'assets/study.svg', cards: clone(n4) },
+        { id: 'n5', title: 'N5 · Một ngày ở trường', description: 'Những từ đầu tiên cho hành trình tiếng Nhật của bạn. Cùng học về trường lớp, bạn bè và những điều thân quen.', level: 'N5', topic: 'Trường học', owned: false, enrolled: true, archived: false, withdrawn: false, cover: studyImage, cards: clone(cards) },
+        { id: 'n4', title: 'N4 · Chuyện công việc', description: 'Tự tin hơn với những từ thường gặp trong công việc hằng ngày.', level: 'N4', topic: 'Công việc', owned: false, enrolled: false, archived: false, withdrawn: false, cover: studyImage, cards: clone(n4) },
         { id: 'mine', title: 'Góc học của mình', description: 'Những từ mình muốn nhớ thật lâu.', level: 'N5', topic: 'Trường học', owned: true, enrolled: true, archived: false, withdrawn: false, cover: '', cards: clone(personal) },
         { id: 'archive', title: 'Ôn tập tuần trước', description: 'Bộ riêng đã lưu trữ. Tiến độ vẫn được giữ.', level: 'N5', topic: 'Đời sống', owned: true, enrolled: true, archived: true, withdrawn: false, cover: '', cards: [{ ...clone(cards[3]), id: 'archive-0' }, { ...clone(cards[0]), id: 'archive-1', archived: true }] },
       ],

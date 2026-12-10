@@ -6,6 +6,7 @@ const { mkdtemp, readFile, rm, access } = require('node:fs/promises')
 const { tmpdir } = require('node:os')
 const { join, resolve } = require('node:path')
 const { pathToFileURL } = require('node:url')
+const web = process.argv.includes('--web')
 
 async function main() {
   const chrome = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
@@ -48,7 +49,7 @@ async function main() {
       for (let i = 0; i < 100; i++) { if (await evaluate(expression)) return; await wait(50) }
       throw new Error(`Timed out: ${message}`)
     }
-    const appURL = pathToFileURL(resolve(__dirname, 'index.html')).href
+    const appURL = pathToFileURL(resolve(__dirname, web ? '../web-user/index.html' : 'index.html')).href
     async function open(hash = '/home') {
       await send('Page.navigate', { url: `${appURL}?test=${next}#${hash}` })
       await until('!!window.NihongoMockup && document.readyState === "complete"', 'page ready')
@@ -64,6 +65,7 @@ async function main() {
     }
     async function submit() { await evaluate(`document.querySelector('#app form').requestSubmit()`); await wait(450) }
     async function scenario(value) { await evaluate(`{const e=document.querySelector('#scenario');e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('change',{bubbles:true}));}`); await wait(40) }
+    const overflow = () => evaluate('({body:document.body.scrollWidth>innerWidth, screen:document.querySelector(".screen").scrollWidth>document.querySelector(".screen").clientWidth})')
     const getState = () => evaluate('NihongoMockup.getState()')
     const text = () => evaluate('document.querySelector("#app").innerText')
     await send('Page.enable'); await send('Runtime.enable')
@@ -73,6 +75,7 @@ async function main() {
     const routeLink = name => `.review-links a[href="#/${name}"], .review-links a[href^="#/${name}?"]`
     assert.equal(routes.length, 34)
     assert.equal(await evaluate('document.fonts.ready.then(() => [...document.fonts].some(font => font.family.includes("Plus Jakarta Sans") && font.status === "loaded"))'), true)
+    await until('Array.from(document.querySelectorAll(".deck-thumb img")).some(img => img.complete && img.naturalWidth > 0)', 'shared deck illustration loaded')
 
     await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
     await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
@@ -82,6 +85,27 @@ async function main() {
     await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 })
     assert.equal(await evaluate('document.activeElement.id'), 'screen-content')
     assert.equal(await evaluate('location.hash'), '#/home')
+
+    if (web) {
+      await click('[data-action=toggle-review]')
+      assert.equal(await evaluate('document.activeElement.getAttribute("aria-expanded")'), 'true')
+      const panel = '#review-panel'
+      assert.equal(await evaluate(`getComputedStyle(document.querySelector('${panel}')).display`), 'block')
+      assert.equal(await evaluate('document.querySelectorAll("#scenario option").length'), 11)
+      await scenario('loading')
+      assert.equal(await evaluate('document.activeElement.id'), 'scenario')
+      await scenario('normal')
+      await click('[data-action=toggle-review]')
+      assert.equal(await evaluate(`getComputedStyle(document.querySelector('${panel}')).display`), 'none')
+      assert.equal(await evaluate('document.querySelector(".phone, .statusbar")'), null)
+      await click('.bottom-nav a[href="#/discover"]')
+      assert.equal(await evaluate('document.activeElement.id'), 'screen-content')
+      assert.equal(await evaluate('document.querySelector(".bottom-nav [aria-current=page]").hash'), '#/discover')
+      await open('/trial')
+      assert.equal(await evaluate('document.querySelector(".bottom-nav")'), null)
+      assert.ok(await evaluate('!!document.querySelector("[data-action=pause]")'))
+      await open()
+    }
 
     const due = await evaluate('document.querySelector(".hero .button").innerText')
     assert.match(due, /Ôn 4 thẻ · N5 · Một ngày ở trường/)
@@ -298,17 +322,38 @@ async function main() {
     await open('/home')
     for (const width of [1280, 1024, 768, 375, 320]) {
       await send('Emulation.setDeviceMetricsOverride', { width, height: 800, deviceScaleFactor: 1, mobile: width <= 375 })
+      if (web) {
+        await click(routeLink('home'))
+        const layout = await evaluate(`(() => {
+          const rect = selector => document.querySelector(selector).getBoundingClientRect()
+          const nav = rect('.bottom-nav'), screen = rect('.screen')
+          const hero = rect('.hero'), stats = rect('.stats-row')
+          const columns = getComputedStyle(document.querySelector('.deck-list')).gridTemplateColumns.split(' ').length
+          return { sidebar: nav.right <= screen.left, bottom: nav.top >= screen.bottom, overview: stats.left >= hero.right, columns }
+        })()`)
+        const desktop = width >= 1024
+        assert.deepEqual(layout, { sidebar: desktop, bottom: !desktop, overview: desktop, columns: width >= 1280 ? 3 : width >= 768 ? 2 : 1 }, `${width}px web layout`)
+      }
       for (const name of routes) {
         await click(routeLink(name))
-        const overflow = await evaluate('({body:document.body.scrollWidth>innerWidth, screen:document.querySelector(".screen").scrollWidth>document.querySelector(".screen").clientWidth})')
-        assert.deepEqual(overflow, { body: false, screen: false }, `${width}px overflow: ${name}`)
+        assert.deepEqual(await overflow(), { body: false, screen: false }, `${width}px overflow: ${name}`)
+      }
+      if (web) {
+        const options = await evaluate('Array.from(document.querySelector("#scenario").options, option => option.value)')
+        const scenarioRoutes = { 'save-error': '/profile', conflict: '/profile', withdrawn: '/deck', 'expired-link': '/reset-password' }
+        for (const value of options) {
+          await open(`${scenarioRoutes[value] || '/home'}?scenario=${value}`)
+          assert.equal(await evaluate('NihongoMockup.getScenario()'), value)
+          assert.ok((await text()).trim(), value)
+          assert.deepEqual(await overflow(), { body: false, screen: false }, `${width}px overflow: ${value}`)
+        }
       }
     }
     await open('/profile')
     await field('name', 'あ'.repeat(100)); await submit()
     assert.equal(await evaluate('document.querySelector(".screen").scrollWidth > document.querySelector(".screen").clientWidth'), false, 'long profile name at 320px')
     assert.deepEqual(exceptions, [], 'No uncaught browser exceptions')
-    console.log('✓ review scenarios and all routes at 320, 375, 768, 1024 and 1280px without horizontal overflow')
+    console.log(`✓ all routes and ${web ? '11 review scenarios' : 'responsive mobile layout'} at 320, 375, 768, 1024 and 1280px without horizontal overflow`)
   } finally {
     socket?.close()
     processChrome.kill('SIGTERM')

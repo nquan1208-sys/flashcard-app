@@ -1,7 +1,8 @@
-/* Browser-only views and interactions for the standalone mobile prototype. */
+/* Browser-only views and interactions shared by the standalone prototypes. */
 ;(function () {
   'use strict'
   const M = window.Mock
+  const web = document.body.classList.contains('learner-web')
   let state = M.freshState()
   const ui = { scenario: 'normal', drafts: {}, dirty: false, errors: {}, busy: false, imagePending: false, reviewOpen: false, previewBack: '', modalAction: null, toastTimer: null, locked: false, reauth: false }
   const routes = [
@@ -66,7 +67,7 @@
 
     return `<header class="greeting"><div><p>Chào ${esc(state.user.name)}</p><h1>Trang chủ</h1></div>
       <a href="${href('personal')}" aria-label="Cá nhân">${avatar()}</a></header>
-      <section class="hero">
+      <div class="home-overview"><section class="hero">
         <h2>${stats.due ? `${stats.due} thẻ đến hạn` : 'Chưa có thẻ đến hạn'}</h2>
         ${reviewAction}
       </section>
@@ -75,7 +76,7 @@
         <div class="stat"><strong>${stats.streak}</strong><small>Ngày liên tiếp</small></div>
         <div class="stat"><strong>${stats.learned}</strong><small>Thẻ đã học</small></div>
         <div class="stat"><strong>${stats.today}</strong><small>Lượt hôm nay</small></div>
-      </div>
+      </div></div>
       <div class="section-title"><h2>Bộ đang học</h2>${link('library', 'Xem thư viện', {}, 'text-link')}</div>
       <div class="deck-list">${enrolled.length ? enrolled.slice(0, 2).map(deckItem).join('') : notice('Thêm bộ thẻ vào thư viện để bắt đầu học.')}</div>`
   }
@@ -251,11 +252,14 @@
   function review() {
     const groups = [...new Set(routes.map(r => r[2]))]
     $('#review').className = `review ${ui.reviewOpen ? 'is-open' : ''}`
-    $('#review').innerHTML = `<button class="mobile-review" type="button" data-action="toggle-review" aria-expanded="${ui.reviewOpen}"><span>Nihongo Cards · ${routes.length} màn</span><span>${ui.reviewOpen ? 'Đóng −' : 'Review ＋'}</span></button><div class="review-body"><div class="review-brand"><span class="brand-glyph">日</span>Nihongo Cards</div><p>Mobile MVP / Bản thiết kế tương tác<br>Chọn màn hình và tình huống để review.</p><label class="review-label" for="scenario">TÌNH HUỐNG XEM TRƯỚC</label><select id="scenario">${scenarios.map(([v, t]) => `<option value="${v}" ${ui.scenario === v ? 'selected' : ''}>${t}</option>`).join('')}</select><p class="review-footer">Tình huống áp dụng màn hiện tại. “Lưu thất bại” xuất hiện khi thực hiện thao tác lưu; link hết hạn áp dụng luồng mật khẩu.</p><div class="review-buttons">${button('guest', 'Xem khách', '')}${button('demo-user', 'Người học', '')}</div><div class="review-buttons">${button('reset-demo', '↻ Reset dữ liệu mẫu', '')}</div>${groups.map(group => `<details open><summary>${group}</summary><nav class="review-links" aria-label="${group}">${routes.filter(r => r[2] === group).map(([name, title]) => `<a href="${href(name, routeParams(name))}" ${current.name === name ? 'aria-current="page"' : ''}>${esc(title)}</a>`).join('')}</nav></details>`).join('')}<div class="review-footer">Tải lại trang để khôi phục dữ liệu mẫu.<br>Chỉ nhập thông tin demo.</div></div>`
+    $('#review').innerHTML = `<button class="mobile-review" type="button" data-action="toggle-review" aria-expanded="${ui.reviewOpen}" aria-controls="review-panel" ${web ? 'aria-label="Review mockup"' : ''}>${web ? '' : `<span>Nihongo Cards · ${routes.length} màn</span>`}<span>${ui.reviewOpen ? 'Đóng −' : 'Review ＋'}</span></button><div class="review-body" id="review-panel">${web ? '<p>Chọn màn hình và tình huống để review.</p>' : '<div class="review-brand"><span class="brand-glyph">日</span>Nihongo Cards</div><p>Mobile MVP / Bản thiết kế tương tác<br>Chọn màn hình và tình huống để review.</p>'}<label class="review-label" for="scenario">TÌNH HUỐNG XEM TRƯỚC</label><select id="scenario">${scenarios.map(([v, t]) => `<option value="${v}" ${ui.scenario === v ? 'selected' : ''}>${t}</option>`).join('')}</select><p class="review-footer">Tình huống áp dụng màn hiện tại. “Lưu thất bại” xuất hiện khi thực hiện thao tác lưu; link hết hạn áp dụng luồng mật khẩu.</p><div class="review-buttons">${button('guest', 'Xem khách', '')}${button('demo-user', 'Người học', '')}</div><div class="review-buttons">${button('reset-demo', '↻ Reset dữ liệu mẫu', '')}</div>${groups.map(group => `<details open><summary>${group}</summary><nav class="review-links" aria-label="${group}">${routes.filter(r => r[2] === group).map(([name, title]) => `<a href="${href(name, routeParams(name))}" ${current.name === name ? 'aria-current="page"' : ''}>${esc(title)}</a>`).join('')}</nav></details>`).join('')}<div class="review-footer">Tải lại trang để khôi phục dữ liệu mẫu.<br>Chỉ nhập thông tin demo.</div></div>`
   }
   function bottomNav() {
     const active = ['history', 'deck-progress'].includes(current.name) ? 'progress' : current.name
-    return `<nav class="bottom-nav" aria-label="Điều hướng chính">${[['home', '⌂', 'Trang chủ'], ['discover', '⌕', 'Khám phá'], ['library', '▤', 'Thư viện'], ['progress', '↗', 'Tiến độ'], ['personal', '☺', 'Cá nhân']].map(([name, icon, title]) => `<a href="${href(name)}" ${active === name ? 'aria-current="page"' : ''}><span class="nav-icon" aria-hidden="true">${icon}</span>${title}</a>`).join('')}</nav>`
+    const items = web && !state.signedIn
+      ? [['discover', '⌕', 'Khám phá'], ['login', '→', 'Đăng nhập']]
+      : [['home', '⌂', 'Trang chủ'], ['discover', '⌕', 'Khám phá'], ['library', '▤', 'Thư viện'], ['progress', '↗', 'Tiến độ'], ['personal', '☺', 'Cá nhân']]
+    return `<nav class="bottom-nav" aria-label="Điều hướng chính">${items.map(([name, icon, title]) => `<a href="${href(name)}" ${active === name ? 'aria-current="page"' : ''}><span class="nav-icon" aria-hidden="true">${icon}</span>${title}</a>`).join('')}</nav>`
   }
   function backRoute() {
     const n = current.name
@@ -281,7 +285,12 @@
     if (!content) content = views[current.name]()
     const back = backRoute()
     const header = top ? '' : current.name === 'preview' ? `<header class="top-nav">${button('preview-back', '‹', 'back', 'aria-label="Quay lại"')}<h1>Xem trước thẻ</h1></header>` : fullStudy ? `<header class="top-nav">${button('pause', '×', 'back', 'aria-label="Tạm dừng hoặc thoát học thử"')}<h1>${current.name === 'trial' ? 'Học thử' : 'Khoảng học của bạn'}</h1></header>` : heading(title, back[0], back[1])
-    $('#app').innerHTML = `${header}<main class="screen" id="screen-content" tabindex="-1"><div class="content">${!gate && !scenarioView() ? conflictBanner() : ''}${ui.scenario === 'saving' ? '<div class="pending" role="status">Đang lưu… Vui lòng chờ xác nhận.</div>' : ''}${content}</div></main>${top || ['history', 'deck-progress'].includes(current.name) ? bottomNav() : ''}`
+    const main = `${header}<main class="screen" id="screen-content" tabindex="-1"><div class="content">${!gate && !scenarioView() ? conflictBanner() : ''}${ui.scenario === 'saving' ? '<div class="pending" role="status">Đang lưu… Vui lòng chờ xác nhận.</div>' : ''}${content}</div></main>`
+    if (web) {
+      $('#app').dataset.route = current.name
+      $('.web-brand').setAttribute('href', url(state.signedIn ? 'home' : 'discover'))
+    }
+    $('#app').innerHTML = web ? `${fullStudy ? '' : bottomNav()}${main}` : `${main}${top || ['history', 'deck-progress'].includes(current.name) ? bottomNav() : ''}`
     if (ui.scenario === 'saving') $('#app').querySelectorAll('button,input,select,textarea').forEach(e => { e.disabled = true })
     if (current.name === 'answer' && state.session && !state.session.completed) state.session.flipped = true
     review()
@@ -424,7 +433,7 @@
   }
   const actions = {
     'skip-to-content': () => $('#screen-content').focus(),
-    'toggle-review': () => { ui.reviewOpen = !ui.reviewOpen; review() },
+    'toggle-review': () => { ui.reviewOpen = !ui.reviewOpen; review(); $('[data-action="toggle-review"]').focus() },
     'cancel-modal': () => { $('#dialog').close(); ui.modalAction = null },
     'confirm-modal': () => { const fn = ui.modalAction; ui.modalAction = null; $('#dialog').close(); fn?.() },
     'terms': () => confirmDialog('Điều khoản mẫu', 'Đây là mockup cục bộ, không thu thập hoặc gửi dữ liệu. Chỉ nhập thông tin giả. Điều khoản và thời hạn xóa dữ liệu production phải được chốt trước phát hành.', 'Đã hiểu', () => {}),
@@ -489,7 +498,9 @@
   document.addEventListener('change', async e => {
     if (e.target.id === 'scenario') {
       if (ui.busy) return
-      capture(); ui.scenario = e.target.value; ui.errors = {}; syncScenario(); render(); return
+      capture(); ui.scenario = e.target.value; ui.errors = {}; syncScenario(); render()
+      $('#scenario').focus()
+      return
     }
     if (e.target.closest('form[data-form="filter"]')) { submit('filter', e.target.closest('form')); return }
     if (!e.target.dataset.image) return

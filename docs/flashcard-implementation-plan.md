@@ -58,7 +58,7 @@ Tài liệu này không cố định danh sách phase nhỏ, số PR, tên RPC, 
 1. Đọc mục tiêu và điều kiện đầu vào của phase trong plan tổng thể.
 2. Rà soát code, database, các quyết định và phần đã hoàn thành ở phase trước.
 3. Chốt các điểm còn mở ảnh hưởng tới phase đang chuẩn bị làm.
-4. Tạo plan chi tiết riêng trong `docs/phases/`, ví dụ `phase-01-backend-plan.md`.
+4. Tạo plan chi tiết trong thư mục của phase, ví dụ [kế hoạch PH01](./phase-1/phase-01-backend-plan.md).
 5. Chia phase nhỏ theo đầu ra có thể triển khai và kiểm tra; ghi phụ thuộc, nghiệm thu và PR dự kiến.
 6. Thực hiện theo plan chi tiết; nếu phạm vi thay đổi, cập nhật tài liệu liên quan.
 7. Đối chiếu đầu ra của phase lớn rồi cập nhật trạng thái trong bảng tổng quan.
@@ -210,4 +210,4 @@ Thứ tự mặc định là PH01 đến PH06. Nếu cần ưu tiên khác, đi�
 | Sau PH05 | Cùng tài khoản học và quản lý nội dung liên tục trên app/web |
 | Sau PH06 | Release candidate được kiểm tra và có hướng dẫn vận hành/phát hành |
 
-Khi chuẩn bị bắt đầu PH01, bước tiếp theo là rà soát môi trường và lập plan nhỏ riêng cho nền tảng backend. Chưa chia hoặc thực hiện các phase nhỏ của những giai đoạn sau trong lần cập nhật kế hoạch tổng thể này.
+PH01 có [kế hoạch triển khai riêng](./phase-1/phase-01-backend-plan.md). Bắt đầu triển khai từ PH01.1 sau khi xác nhận Supabase local khởi động được.

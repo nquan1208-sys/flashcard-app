@@ -171,7 +171,7 @@ flowchart LR
 - Ghi chú và báo lỗi có thể được mở khi xem thẻ; chúng không bắt buộc trong mỗi lượt học. ST15 chỉ áp dụng cho thẻ chính thức.
 - SYS02 và SYS03 được thực hiện khi đánh giá được chấp nhận. Chỉ lật thẻ hoặc mở Hiragana không làm cập nhật lịch ôn.
 - SYS02 còn được dùng khi lưu thư viện, nội dung và ghi chú; sơ đồ chỉ vẽ quan hệ trong luồng đánh giá để giữ dễ đọc.
-- ST10 cho chọn hiện hoặc ẩn Hiragana, hiện khi chạm, mặt trước và số lượng thẻ. Chế độ khác nhau không tạo bản sao tiến độ của cùng một thẻ.
+- ST10 cho chọn hiện hoặc ẩn Hiragana, hiện khi chạm, mặt trước và số lượng thẻ. Thiết lập English/Tiếng Việt điều khiển giao diện và nghĩa. Chọn hướng học hoặc đổi ngôn ngữ giữ cùng tiến độ và revision.
 
 ## 6 Admin quản lý nội dung chính thức
 

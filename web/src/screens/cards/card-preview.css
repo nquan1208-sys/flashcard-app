@@ -1,0 +1,12 @@
+.preview { display: grid; gap: 12px; }
+.face {
+  display: grid; place-content: center; justify-items: center; gap: 8px; text-align: center;
+  background: var(--surface); border-radius: 16px; padding: 20px;
+  min-height: 160px; overflow-wrap: anywhere; white-space: pre-wrap;
+}
+.face.back { background: var(--mint); }
+.face :deep(img) { max-height: 140px; border-radius: 10px; }
+.face-text { font-size: 1.5rem; font-weight: 700; }
+.face small { font-size: .875rem; font-weight: 500; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+select { border: 1px solid var(--input-border); border-radius: 8px; padding: 6px; background: var(--canvas); }

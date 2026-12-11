@@ -27,7 +27,7 @@ select user_id, card_id, deck_id, 1, 'test' from learners;
 insert into public.card_notes (user_id, card_id, body)
 select user_id, card_id, 'Private note' from learners;
 insert into public.study_sessions (id, user_id, deck_id, mode, direction, reading_visibility, writer_device_id)
-select session_id, user_id, deck_id, 'new_cards', 'japanese_to_vietnamese', 'on_tap', gen_random_uuid()
+select session_id, user_id, deck_id, 'new_cards', 'japanese_to_meaning', 'on_tap', gen_random_uuid()
 from learners;
 insert into public.study_session_items (id, session_id, user_id, card_id, deck_id, card_revision_id,
   learning_generation, position)
@@ -75,7 +75,7 @@ from public.review_events e where user_id = md5('ph13-user-1')::uuid;
 
 prepare new_session (public.study_mode, public.study_status, timestamptz) as
   insert into public.study_sessions (user_id, mode, status, ended_at, direction, reading_visibility, writer_device_id)
-  values (md5('ph13-user-1')::uuid, $1, $2, $3, 'japanese_to_vietnamese', 'on_tap', gen_random_uuid());
+  values (md5('ph13-user-1')::uuid, $1, $2, $3, 'japanese_to_meaning', 'on_tap', gen_random_uuid());
 select throws_ok($$execute new_session('due_review', 'paused', null)$$,
   '23505', null, 'Paused and active scheduled sessions share the same limit');
 select lives_ok($$execute new_session('free_practice', 'active', null)$$,

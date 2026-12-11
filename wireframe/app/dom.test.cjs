@@ -113,9 +113,41 @@ async function main() {
     assert.match(await text(), /N5 · Một ngày ở trường · 4 thẻ phù hợp/)
     assert.match(await evaluate('location.hash'), /id=n5&mode=review/)
     await click(routeLink('settings'))
-    assert.match(await text(), /Ngôn ngữ giao diện\s+Tiếng Việt/)
-    assert.equal(await evaluate('!!document.querySelector("[name=language]")'), false)
-    console.log('✓ local Planz font, keyboard focus, scoped review and Vietnamese settings')
+    const language = locale => evaluate(`{
+      const select = document.querySelector('[data-interface-language]');
+      select.value = '${locale}';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    }`)
+    assert.equal(await evaluate('document.querySelector("[data-interface-language]").value'), 'vi')
+    await language('en')
+    assert.equal(await evaluate('document.documentElement.lang'), 'en')
+    assert.match(await text(), /General settings/)
+    await open('/preview?id=n5&card=n5-7&side=back')
+    assert.match(await text(), /Vở ghi.*Shown in Vietnamese/s)
+    await open('/preview?id=n5&card=n5-0&side=back')
+    assert.match(await text(), /School.*I go to school every day/s)
+    for (const name of routes) {
+      await click(routeLink(name))
+      assert.ok((await text()).trim(), name + ' renders in English')
+      assert.equal(await evaluate('document.documentElement.lang'), 'en')
+    }
+    await open('/session-config?id=n5&mode=review')
+    await field('front', 'meaning')
+    await submit()
+    await until('!!document.querySelector(".flashcard .word")', 'English meaning-first prompt')
+    assert.equal(await evaluate('document.querySelector(".flashcard .word").innerText'), 'School')
+    await click('#app [data-action=pause]')
+    const session = (await getState()).session
+    await click(routeLink('settings'))
+    await language('vi')
+    assert.match(await text(), /Ngôn ngữ giao diện/)
+    await click(routeLink('home'))
+    await click('[data-action=resume]')
+    assert.equal(await evaluate('document.querySelector(".flashcard .word").innerText'), 'Trường học')
+    assert.equal((await getState()).session.id, session.id)
+    assert.equal((await getState()).session.index, session.index)
+    await open('/settings')
+    console.log('✓ language persists across reloads and all English routes render')
     for (const name of routes) {
       await click(routeLink(name))
       const problems = await evaluate(`(() => {

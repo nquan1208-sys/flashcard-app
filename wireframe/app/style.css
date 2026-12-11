@@ -1109,3 +1109,7 @@ dialog .actions { margin-top: 20px; }
 @media (max-width: 360px) {
   .ratings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.language-picker { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .4rem; font-size: .875rem; }
+.language-picker select { max-width: 100%; font: inherit; }
+.language-fallback { display: block; font-size: .75rem; font-weight: normal; }

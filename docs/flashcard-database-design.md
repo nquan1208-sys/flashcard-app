@@ -79,6 +79,10 @@ Hồ sơ và thiết lập dùng chung một phiên bản. RPC chỉ cập nhậ
 
 Ví dụ thẻ từ vựng:
 
+**Ngôn ngữ** — `profiles.locale` nhận `vi` hoặc `en` và mặc định `vi`. Hồ sơ điều khiển giao diện và nội dung người học. Admin lưu ngôn ngữ giao diện theo trình duyệt. Hướng học `japanese_to_meaning` và `meaning_to_japanese` hoạt động với cả hai lựa chọn.
+
+Các cột `back_text`, `example_translation`, `content_note` chứa bản Việt. Các cột cùng tên có hậu tố `_en` chứa bản Anh trong cùng revision. Tên và mô tả bộ chính thức dùng `title_en`, `description_en`; chủ đề dùng `name_en`. Giữ các cột gốc làm bản Việt. Một nghĩa có nội dung hoặc ảnh đáp án đáp ứng ràng buộc mặt sau. Luồng xuất bản PH02 kiểm tra dữ liệu theo loại thẻ và cho phép một bản nghĩa. Khi thiếu bản được chọn, hiển thị bản có sẵn kèm nhãn ngôn ngữ. Bản dịch ví dụ và ghi chú tác giả theo ngôn ngữ của nghĩa đang hiển thị. Phiên học vẫn dùng cùng revision, vị trí và lịch ôn khi đổi ngôn ngữ.
+
 | Trường trong `card_revisions` | Giá trị |
 |---|---|
 | `front_text` | 学校 |

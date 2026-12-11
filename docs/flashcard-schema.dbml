@@ -74,8 +74,8 @@ Enum public.study_mode {
 }
 
 Enum public.study_direction {
-  japanese_to_vietnamese
-  vietnamese_to_japanese
+  japanese_to_meaning
+  meaning_to_japanese
   image_to_answer
 }
 
@@ -120,8 +120,8 @@ Table public.profiles {
   display_name varchar(100) [not null]
   avatar_asset_id uuid
   timezone varchar(64) [not null, default: 'Asia/Ho_Chi_Minh']
-  locale varchar(16) [not null, default: 'vi']
-  default_direction public.study_direction [not null, default: 'japanese_to_vietnamese']
+  locale varchar(16) [not null, default: 'vi', note: 'Learner UI and content locale: vi or en.']
+  default_direction public.study_direction [not null, default: 'japanese_to_meaning']
   default_reading_visibility public.reading_visibility [not null, default: 'on_tap']
   new_cards_per_session smallint [not null, default: 10]
   review_cards_per_session smallint [not null, default: 30]
@@ -199,6 +199,7 @@ Table public.topics {
   id uuid [pk, not null, default: `gen_random_uuid()`]
   slug varchar(100) [not null, unique]
   name varchar(100) [not null]
+  name_en varchar(100)
   sort_order integer [not null, default: 0]
   is_active boolean [not null, default: true]
 }
@@ -210,6 +211,8 @@ Table public.decks {
   status public.deck_status [not null]
   title varchar(100) [not null]
   description varchar(2000)
+  title_en varchar(100)
+  description_en varchar(2000)
   level_id uuid
   topic_id uuid [note: 'MVP: at most one topic per deck; NULL means uncategorized.']
   cover_asset_id uuid
@@ -269,12 +272,15 @@ Table public.card_revisions {
   revision_number integer [not null]
   front_text varchar(500) [note: 'Japanese term or generic question. Example: 学校.']
   reading varchar(500) [note: 'Separate Kana reading. Example: がっこう. Required for vocabulary containing Kanji, checked by trusted validation.']
-  back_text varchar(2000) [note: 'Vietnamese meaning or generic answer.']
+  back_text varchar(2000) [note: 'Vietnamese meaning or answer.']
+  back_text_en varchar(2000)
   front_asset_id uuid
   back_asset_id uuid
   example_text varchar(2000)
   example_reading varchar(2000)
   example_translation varchar(2000)
+  example_translation_en varchar(2000)
+  content_note_en varchar(2000)
   content_note varchar(2000) [note: 'Author-provided explanation; not the private learner note.']
   created_by uuid
   created_at timestamptz [not null, default: `now()`]

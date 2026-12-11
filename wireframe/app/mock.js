@@ -4,6 +4,24 @@
   const studyImage = typeof document === 'undefined'
     ? 'assets/study.svg'
     : new URL('assets/study.svg', document.currentScript.src).href
+  const localizedCard = (card, locale) => {
+    const preferred = locale === 'en' ? 'meaningEn' : 'meaning'
+    const alternative = locale === 'en' ? 'meaning' : 'meaningEn'
+    const language = !card[preferred]?.trim() && card[alternative]?.trim()
+      ? (locale === 'en' ? 'vi' : 'en') : locale
+    const suffix = language === 'en' ? 'En' : ''
+    return { language, meaning: card['meaning' + suffix], translation: card['translation' + suffix], contentNote: card['contentNote' + suffix] }
+  }
+  const english = [
+    ['School', 'I go to school every day.', '学校 means school in general.'],
+    ['Teacher', 'Mr. Tanaka is a teacher.'],
+    ['Friend', 'I study with a friend.'],
+    ['Book', 'I read books.'],
+    ['Studying', 'I study Japanese.'],
+    ['Library', 'I borrow books from the library.'],
+    ['Thank you', 'Thank you very much.'],
+    [],
+  ]
   const cards = [
     ['学校', 'がっこう', 'Trường học', '毎日、学校へ行きます。', 'まいにち、がっこうへいきます。', 'Mỗi ngày tôi đến trường.'],
     ['先生', 'せんせい', 'Giáo viên', '田中さんは先生です。', 'たなかさんはせんせいです。', 'Anh Tanaka là giáo viên.'],
@@ -13,10 +31,10 @@
     ['図書館', 'としょかん', 'Thư viện', '図書館で本を借ります。', 'としょかんでほんをかります。', 'Tôi mượn sách ở thư viện.'],
     ['ありがとう', '', 'Cảm ơn', 'ありがとうございます。', '', 'Xin cảm ơn.'],
     ['ノート', 'ノート', 'Vở ghi', 'ノートに書きます。', 'ノートにかきます。', 'Tôi viết vào vở.'],
-  ].map((c, i) => ({ id: `n5-${i}`, type: 'vocab', front: c[0], reading: c[1], meaning: c[2], example: c[3], exampleReading: c[4], translation: c[5], contentNote: i === 0 ? '学校 thường dùng để chỉ trường học nói chung.' : '', image: i === 4 ? studyImage : '', archived: false }))
+  ].map((c, i) => ({ id: `n5-${i}`, type: 'vocab', front: c[0], reading: c[1], meaning: c[2], meaningEn: english[i][0], translationEn: english[i][1], contentNoteEn: english[i][2], example: c[3], exampleReading: c[4], translation: c[5], contentNote: i === 0 ? '学校 thường dùng để chỉ trường học nói chung.' : '', image: i === 4 ? studyImage : '', archived: false }))
   const n4 = [
     ['会議', 'かいぎ', 'Cuộc họp'], ['準備', 'じゅんび', 'Chuẩn bị'], ['予定', 'よてい', 'Dự định'], ['連絡', 'れんらく', 'Liên lạc'], ['経験', 'けいけん', 'Kinh nghiệm'],
-  ].map((c, i) => ({ id: `n4-${i}`, type: 'vocab', front: c[0], reading: c[1], meaning: c[2], example: '', exampleReading: '', translation: '', contentNote: '', image: '', archived: false }))
+  ].map((c, i) => ({ id: `n4-${i}`, type: 'vocab', front: c[0], reading: c[1], meaning: c[2], meaningEn: ['Meeting', 'Preparation', 'Plans', 'Contact', 'Experience'][i], example: '', exampleReading: '', translation: '', contentNote: '', image: '', archived: false }))
   const personal = cards.slice(0, 3).map((c, i) => ({ ...c, id: `my-${i}` }))
   const clone = value => JSON.parse(JSON.stringify(value))
   function freshState() {
@@ -26,8 +44,8 @@
       signedIn: true, returnTo: '', nextId: 1,
       settings: { reading: 'tap', front: 'japanese', count: 5, order: 'original' },
       decks: [
-        { id: 'n5', title: 'N5 · Một ngày ở trường', description: 'Những từ đầu tiên cho hành trình tiếng Nhật của bạn. Cùng học về trường lớp, bạn bè và những điều thân quen.', level: 'N5', topic: 'Trường học', owned: false, enrolled: true, archived: false, withdrawn: false, cover: studyImage, cards: clone(cards) },
-        { id: 'n4', title: 'N4 · Chuyện công việc', description: 'Tự tin hơn với những từ thường gặp trong công việc hằng ngày.', level: 'N4', topic: 'Công việc', owned: false, enrolled: false, archived: false, withdrawn: false, cover: studyImage, cards: clone(n4) },
+        { id: 'n5', titleEn: 'N5 · A day at school', descriptionEn: 'Start with everyday words about school and friends.', title: 'N5 · Một ngày ở trường', description: 'Những từ đầu tiên cho hành trình tiếng Nhật của bạn. Cùng học về trường lớp, bạn bè và những điều thân quen.', level: 'N5', topic: 'Trường học', owned: false, enrolled: true, archived: false, withdrawn: false, cover: studyImage, cards: clone(cards) },
+        { id: 'n4', titleEn: 'N4 · At work', descriptionEn: 'Build confidence with common workplace vocabulary.', title: 'N4 · Chuyện công việc', description: 'Tự tin hơn với những từ thường gặp trong công việc hằng ngày.', level: 'N4', topic: 'Công việc', owned: false, enrolled: false, archived: false, withdrawn: false, cover: studyImage, cards: clone(n4) },
         { id: 'mine', title: 'Góc học của mình', description: 'Những từ mình muốn nhớ thật lâu.', level: 'N5', topic: 'Trường học', owned: true, enrolled: true, archived: false, withdrawn: false, cover: '', cards: clone(personal) },
         { id: 'archive', title: 'Ôn tập tuần trước', description: 'Bộ riêng đã lưu trữ. Tiến độ vẫn được giữ.', level: 'N5', topic: 'Đời sống', owned: true, enrolled: true, archived: true, withdrawn: false, cover: '', cards: [{ ...clone(cards[3]), id: 'archive-0' }, { ...clone(cards[0]), id: 'archive-1', archived: true }] },
       ],
@@ -61,7 +79,7 @@
     const needle = query.trim().toLocaleLowerCase('vi')
     return state.decks.filter(d => {
       const visible = scope === 'discover' ? !d.owned && !d.archived && !d.withdrawn : scope === 'archived' ? d.owned && d.archived : scope === 'mine' ? d.owned && !d.archived : d.enrolled && !d.archived
-      return visible && (!level || d.level === level) && (!topic || d.topic === topic) && `${d.title} ${d.topic}`.toLocaleLowerCase('vi').includes(needle)
+      return visible && (!level || d.level === level) && (!topic || d.topic === topic) && `${d.title} ${d.titleEn || ''} ${d.topic} ${({ 'Trường học': 'School', 'Công việc': 'Work', 'Đời sống': 'Daily life' })[d.topic] || ''}`.toLocaleLowerCase('vi').includes(needle)
     })
   }
   function validateDeck(values) {
@@ -76,10 +94,10 @@
     const errors = {}
     if (!['vocab', 'general'].includes(values.type)) errors.type = 'Chọn loại thẻ.'
     if (!values.front?.trim() && (values.type === 'vocab' || !values.image)) errors.front = 'Nhập nội dung mặt trước hoặc chọn ảnh cho thẻ chữ/ảnh.'
-    if (!values.meaning?.trim()) errors.meaning = 'Nhập nghĩa hoặc đáp án.'
+    if (!values.meaning?.trim() && !values.meaningEn?.trim()) errors.meaning = 'Nhập nghĩa hoặc đáp án.'
     if (values.type === 'vocab' && /\p{Script=Han}/u.test(values.front || '') && !values.reading?.trim()) errors.reading = 'Từ có Kanji cần có cách đọc Kana.'
     for (const key of ['front', 'reading']) if ((values[key] || '').length > 500) errors[key] = 'Tối đa 500 ký tự.'
-    for (const key of ['meaning', 'example', 'exampleReading', 'translation', 'contentNote']) if ((values[key] || '').length > 2000) errors[key] = 'Tối đa 2.000 ký tự.'
+    for (const key of ['meaning', 'example', 'exampleReading', 'translation', 'contentNote', 'meaningEn', 'translationEn', 'contentNoteEn']) if ((values[key] || '').length > 2000) errors[key] = 'Tối đa 2.000 ký tự.'
     return errors
   }
   function validateAuth(kind, values) {
@@ -119,7 +137,7 @@
     const deck = deckById(state, deckId)
     if (!deck?.owned || deck.archived || Object.keys(validateCard(values)).length) return null
     const existing = deck.cards.find(c => c.id === id)
-    const fields = Object.fromEntries(['type', 'front', 'reading', 'meaning', 'example', 'exampleReading', 'translation', 'contentNote', 'image'].map(k => [k, (values[k] || '').trim()]))
+    const fields = Object.fromEntries(['type', 'front', 'reading', 'meaning', 'example', 'exampleReading', 'translation', 'contentNote', 'meaningEn', 'translationEn', 'contentNoteEn', 'image'].map(k => [k, (values[k] || '').trim()]))
     if (existing) { Object.assign(existing, fields); return existing }
     const card = { ...fields, id: `card-${state.nextId++}`, archived: false }
     deck.cards.push(card)
@@ -194,7 +212,7 @@
     }
     return true
   }
-  const api = { freshState, activeCards, deckById, currentEvents, progress, stats, filterDecks, validateDeck, validateCard, validateAuth, validateImage, saveDeck, saveCard, setEnrollment, archiveDeck, removeCard, resetProgress, startSession, flip, rate }
+  const api = { localizedCard, freshState, activeCards, deckById, currentEvents, progress, stats, filterDecks, validateDeck, validateCard, validateAuth, validateImage, saveDeck, saveCard, setEnrollment, archiveDeck, removeCard, resetProgress, startSession, flip, rate }
   if (typeof module !== 'undefined') module.exports = api
   else root.Mock = api
 })(typeof globalThis !== 'undefined' ? globalThis : this)

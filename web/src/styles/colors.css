@@ -1,0 +1,18 @@
+:root {
+  --body-text: #191a1a;
+  --page-background: #f4f4f2;
+  --canvas: #fff;
+  --surface: #fcf0e8;
+  --ink: #002114;
+  --muted: #3d4a42;
+  --divider: #e1e8e2;
+  --input-border: #bccac0;
+  --peach: #eb9561;
+  --peach-hover: #f2a779;
+  --accent: #79d39d;
+  --mint: #dff6ea;
+  --brown: #71340e;
+  --neutral: var(--page-background);
+  --danger: #982e28;
+  --danger-surface: #fbe8e5;
+}

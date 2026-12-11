@@ -97,6 +97,17 @@ async function run() {
     await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 })
     assert.equal(await evaluate('document.activeElement.id'), 'main')
     assert.equal(await evaluate('location.hash'), '#decks')
+    const language = (selector, locale) => evaluate(`{
+      const select = document.querySelector('${selector}');
+      select.value = '${locale}';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    }`)
+    await field('[name=email]', 'pending@example.test')
+    await language('[data-interface-language]', 'en')
+    await onPage('Sign in')
+    assert.equal(await evaluate('document.querySelector("[name=email]").value'), 'pending@example.test')
+    await language('[data-interface-language]', 'vi')
+    await onPage('Đăng nhập')
     for (const [email, error] of [['learner@nihongo.test', /không có quyền/], ['locked@nihongo.test', /không thể đăng nhập/]]) {
       await field('[name=email]', email)
       await submit('#login-form')
@@ -105,6 +116,20 @@ async function run() {
     }
     await field('[name=email]', 'admin@nihongo.test')
     await submit('#login-form')
+    await onPage('Bộ thẻ chính thức')
+    await language('[data-interface-language]', 'en')
+    await onPage('Official decks')
+    await route('#deck/n5')
+    await until('!!document.querySelector("[data-action=deck-preview]")')
+    await action('deck-preview', 'n5')
+    await click('[data-flip]')
+    assert.match(await text('#dialog'), /School/)
+    await language('[data-preview-language]', 'vi')
+    assert.match(await text('#dialog'), /Trường học/)
+    assert.equal(await evaluate('document.documentElement.lang'), 'en')
+    await close()
+    await language('[data-interface-language]', 'vi')
+    await route('#decks')
     await onPage('Bộ thẻ chính thức')
     assert.equal(await evaluate('document.fonts.ready.then(() => [...document.fonts].some(font => font.family.includes("Plus Jakarta Sans") && font.status === "loaded"))'), true)
     await field('#deck-filters [name=query]', 'công việc')

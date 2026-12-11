@@ -226,7 +226,7 @@ Các use case học và quản trị yêu cầu AC03 thành công, không yêu c
 
 - **Tác nhân và kênh:** Người học hoặc admin dưới tư cách cá nhân; app và web; P0.
 - **Điều kiện và kích hoạt:** Đã đăng nhập; mở Hồ sơ hoặc Cài đặt.
-- **Luồng chính:** Xem và sửa tên, ảnh đại diện, múi giờ và ngôn ngữ giao diện được hỗ trợ. Lưu thay đổi rồi tải lại hồ sơ đã xác nhận. Ảnh đi qua quy trình kiểm tra tệp.
+- **Luồng chính:** Xem và sửa tên, ảnh đại diện, múi giờ và ngôn ngữ. English hoặc Tiếng Việt điều khiển cả giao diện và giải nghĩa. App và web dùng cùng giá trị hồ sơ; khách lưu trên thiết bị. Lưu thay đổi rồi tải lại hồ sơ đã xác nhận. Ảnh đi qua quy trình kiểm tra tệp.
 - **Ngoại lệ:** Tên hoặc múi giờ không hợp lệ không được lưu. Upload lỗi thì giữ ảnh trước đó. Nếu hồ sơ thay đổi ở thiết bị khác, báo có bản mới trước khi ghi đè dữ liệu xung đột.
 - **Kết quả:** Hồ sơ và thiết lập được đồng bộ; thay đổi múi giờ không làm dịch chuyển thời điểm ôn tuyệt đối đã lưu.
 - **Nghiệm thu:** Người dùng không thể sửa vai trò hoặc trạng thái tài khoản qua chức năng sửa hồ sơ.
@@ -336,7 +336,7 @@ Các use case học và quản trị yêu cầu AC03 thành công, không yêu c
 
 - **Tác nhân và kênh:** Người học; app và web; P0.
 - **Điều kiện và kích hoạt:** Mở Cài đặt học hoặc cấu hình trước phiên.
-- **Luồng chính:** Chọn hiện Hiragana mặc định, ẩn để tự nhớ hoặc hiện khi chạm; chọn mặt trước là từ tiếng Nhật, nghĩa tiếng Việt hoặc ảnh. Chọn số thẻ mới mỗi phiên và thứ tự. Lưu làm mặc định hoặc chỉ áp dụng cho phiên kế tiếp.
+- **Luồng chính:** Chọn hiện Hiragana mặc định, ẩn để tự nhớ hoặc hiện khi chạm; chọn mặt trước là từ tiếng Nhật, nghĩa theo ngôn ngữ đã chọn hoặc ảnh. Chọn số thẻ mới mỗi phiên và thứ tự. Lưu làm mặc định hoặc chỉ áp dụng cho phiên kế tiếp.
 - **Ngoại lệ:** Chế độ ảnh chỉ lấy thẻ có ảnh mặt trước phù hợp. Thẻ không có cách đọc không hiện dòng rỗng. Thiết lập không hợp lệ được thay bằng giá trị hợp lệ có thông báo.
 - **Kết quả:** Phiên học áp dụng đúng lựa chọn; thiết lập chung được đồng bộ.
 - **Nghiệm thu:** Khi ẩn Hiragana, cách đọc không xuất hiện ngoài ý muốn trong phần gợi ý trên mặt trước. Đổi chế độ không làm mất tiến độ thẻ.
@@ -410,7 +410,7 @@ Các use case học và quản trị yêu cầu AC03 thành công, không yêu c
 
 - **Tác nhân và kênh:** Admin; web admin; P0.
 - **Điều kiện và kích hoạt:** Có quyền quản trị; chọn Tạo bộ hoặc chỉnh sửa.
-- **Luồng chính:** Nhập tên, mô tả, cấp độ, chủ đề và ảnh bìa; lưu nháp. Với bộ đã xuất bản, chỉnh sửa thông tin tạo phiên bản nội dung mới mà giữ định danh. Admin có thể xem trước cách hiển thị cho người học.
+- **Luồng chính:** Nhập tên, mô tả, cấp độ, chủ đề và ảnh bìa; lưu nháp. Với bộ đã xuất bản, chỉnh sửa thông tin tạo phiên bản nội dung mới mà giữ định danh. Admin có thể xem trước cách hiển thị cho người học bằng English hoặc Tiếng Việt.
 - **Ngoại lệ:** Dữ liệu thiếu không được lưu hoặc xuất bản theo quy tắc tương ứng. Hai admin sửa đồng thời phải xử lý xung đột phiên bản. Không cho thay bộ chính thức thành bộ riêng để né quyền kiểm soát.
 - **Kết quả:** Có bộ nháp hoặc phiên bản thông tin mới, có dấu vết người sửa.
 - **Nghiệm thu:** Lưu nháp không làm bộ mới xuất hiện công khai; sửa metadata không làm mất quan hệ thư viện hoặc tiến độ.
@@ -419,7 +419,7 @@ Các use case học và quản trị yêu cầu AC03 thành công, không yêu c
 
 - **Tác nhân và kênh:** Admin; web admin; P0.
 - **Điều kiện và kích hoạt:** Bộ tồn tại và admin có quyền; mở quản lý thẻ.
-- **Luồng chính:** Thêm, sửa, sắp xếp và xem trước thẻ. Kiểm tra Kanji, cách đọc, nghĩa, ảnh và ví dụ; lưu nội dung có phiên bản. Thẻ mới trong bộ đã xuất bản được lưu nháp, chỉ công khai sau thao tác duyệt xuất bản rõ ràng.
+- **Luồng chính:** Thêm, sửa, sắp xếp và xem trước thẻ. Kiểm tra Kanji, cách đọc, nghĩa, ảnh và ví dụ. Nhập nghĩa, bản dịch ví dụ và ghi chú tác giả bằng Anh/Việt trên cùng revision. Thẻ mới trong bộ đã xuất bản được lưu nháp, chỉ công khai sau thao tác duyệt xuất bản rõ ràng.
 - **Ngoại lệ:** Thiếu trường bắt buộc thì không xuất bản. Thẻ đã có lượt học chỉ được lưu trữ, không xóa cứng. Nếu thay đổi làm thẻ thành một kiến thức khác, tạo thẻ mới rồi lưu trữ thẻ cũ thay vì tái sử dụng định danh.
 - **Kết quả:** Nội dung chính thức được cập nhật có kiểm soát.
 - **Nghiệm thu:** Sửa lỗi đọc hoặc nghĩa giữ nguyên tiến độ và ghi chú; nội dung nháp của thẻ mới không bị rò ra bộ công khai.
@@ -446,7 +446,7 @@ Các use case học và quản trị yêu cầu AC03 thành công, không yêu c
 
 - **Tác nhân và kênh:** Admin; web admin; P0.
 - **Điều kiện và kích hoạt:** Có bộ hoặc thẻ cần thay đổi trạng thái.
-- **Luồng chính:** Admin xem trước và kiểm tra nội dung. Bộ phải có ít nhất một thẻ đủ điều kiện để xuất bản. Lưu trữ thông thường ngừng khám phá và thêm mới, cho người đang theo học tiếp tục. Gỡ khẩn cấp yêu cầu lý do và ngừng cấp nội dung cho mọi người học.
+- **Luồng chính:** Admin xem trước và kiểm tra nội dung. Bộ phải có ít nhất một thẻ đủ điều kiện để xuất bản. Có thể xuất bản thẻ có một bản nghĩa hợp lệ. Khi thiếu bản được chọn, người học thấy bản còn lại cùng nhãn ngôn ngữ. Lưu trữ thông thường ngừng khám phá và thêm mới, cho người đang theo học tiếp tục. Gỡ khẩn cấp yêu cầu lý do và ngừng cấp nội dung cho mọi người học.
 - **Ngoại lệ:** Bộ rỗng hoặc còn lỗi bắt buộc không được xuất bản. Phiên đang mở gặp thẻ bị gỡ khẩn cấp phải bỏ qua hoặc dừng có thông báo; không phát lại từ cache sau khi đã nhận trạng thái gỡ.
 - **Kết quả:** Trạng thái mới có hiệu lực và được ghi audit; dữ liệu học không bị xóa cứng.
 - **Nghiệm thu:** Phân biệt rõ Lưu trữ và Gỡ khẩn cấp trong giao diện lẫn API; khôi phục không làm nội dung chưa duyệt tự công khai.

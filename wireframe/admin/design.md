@@ -23,6 +23,8 @@ Form dùng cấp độ và chủ đề có sẵn. Tạo bộ mới luôn bắt �
 
 Phạm vi theo [Flashcard use cases](../../docs/flashcard-use-cases.md) và các giai đoạn PH02, PH04 trong [kế hoạch MVP](../../docs/flashcard-implementation-plan.md). Giao diện áp dụng màu, chữ, khoảng cách và góc bo từ [tài liệu Planz](../../docs/www.planz.ai-DESIGN.md), với điều hướng sidebar và bảng trên desktop.
 
+Chọn English hoặc Tiếng Việt ở màn đăng nhập hoặc thanh trên cùng. Lựa chọn lưu trong trình duyệt. Khi xem trước, đổi bản ngôn ngữ của thẻ ngay trong hộp thoại. Có thể xuất bản khi đã có một bản nghĩa và nhận cảnh báo nếu thiếu bản còn lại.
+
 ## Kiểm thử
 
 ```sh

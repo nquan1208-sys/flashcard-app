@@ -56,6 +56,10 @@ Mỗi PR chứa migration và kiểm thử cho phần nó mở ra. Bật RLS và
 
 **Kết quả local** — CLI 2.117.0 reset thành công trên stack thử nghiệm riêng. Seed, bootstrap và demo chạy lại không nhân bản. pgTAP đạt 133/133, Postman đạt 48/48 assertions qua Auth/Data API thật và advisors không báo vấn đề. Xem [hướng dẫn tái hiện](local-backend.md).
 
+## Bổ sung sau nghiệm thu PH01
+
+Migration `20261211090000_learner_languages.sql` bổ sung nội dung Anh/Việt, giới hạn locale và đổi tên enum hướng học tại chỗ. Kiểm tra dữ liệu mẫu và pgTAP sau khi nâng cấp Supabase local. PH02 dùng schema cập nhật để biên tập và phục vụ nội dung song ngữ.
+
 ## Ma trận nghiệm thu quyền
 
 | Phiên gọi | Hành vi cần xác nhận |

@@ -159,5 +159,19 @@ select results_eq($$select title::text from public.decks where title like 'PH01.
 select is_empty($$select id from public.cards where id::text like '12000000-%'$$, 'Deleting admin cannot read cards');
 select is_empty($$select id from public.card_revisions where front_text like 'PH01.2 %'$$, 'Deleting admin cannot read revisions');
 
+reset role;
+update public.account_access set role = 'learner', status = 'active'
+where user_id = '12000000-0000-4000-8000-000000000003';
+set local role authenticated;
+select results_eq(
+  $$select role::text, status::text from public.account_access$$,
+  $$values ('learner'::text, 'active'::text)$$, 'A demoted admin sees the current role with the same claims');
+select results_eq($$select title::text from public.decks where title like 'PH01.2 official%'$$,
+  $$values ('PH01.2 official published'::text)$$, 'A demoted admin only reads public official decks');
+select is_empty($$select id from public.cards where id::text like '12000000-%' and right(id::text, 3) <> '207'$$,
+  'A demoted admin cannot read official cards');
+select is_empty($$select id from public.card_revisions where front_text like 'PH01.2 %' and front_text <> 'PH01.2 personal admin'$$,
+  'A demoted admin cannot read official revisions');
+
 select * from finish();
 rollback;

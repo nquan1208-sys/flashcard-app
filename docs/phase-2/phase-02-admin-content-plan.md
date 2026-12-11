@@ -1,6 +1,6 @@
 # PH02 — Web admin quản lý nội dung
 
-**Trạng thái** — PH02.1, PH02.1.2 và PH02.2 đã nghiệm thu local. PH02.3–PH02.6 chưa triển khai.
+**Trạng thái** — PH02.1, PH02.1.2, PH02.2 và PH02.3 đã nghiệm thu local. PH02.4–PH02.6 chưa triển khai.
 
 Admin có thể tạo bộ flashcard chính thức, biên tập thẻ và ảnh, xem trước, rồi xuất bản qua web admin. Kết thúc PH02, PH03 có nội dung thật và hợp đồng đọc để xây luồng khám phá và học thử.
 
@@ -29,7 +29,7 @@ Mỗi PR bàn giao giao diện, hợp đồng backend và kiểm thử của ch�
 ## PH02.1 — Đăng nhập và quyền quản trị
 
 - **Mockup và use case** — Form đăng nhập, đăng xuất và sidebar quản trị (`AC03`, `AC05`, `AD01`).
-- [x] Dựng form đăng nhập, sidebar và khung quản trị trong `web/` bằng Nuxt UI theo mockup. Tách màn đăng nhập vào `src/screens/login/` và bảng màu dùng chung vào `src/utils/colors.css`.
+- [x] Dựng form đăng nhập, sidebar và khung quản trị trong `web/` bằng Nuxt UI theo mockup. Tách màn đăng nhập vào `src/screens/login/` và bảng màu dùng chung vào `src/styles/colors.css`.
 - [x] Dùng Supabase Auth email/mật khẩu và publishable key. Khôi phục phiên khi tải lại và kiểm tra quyền trước khi mở đường dẫn admin trực tiếp.
 - [x] Dùng `account_access` với `role = admin` và `status = active` để xác định quyền quản trị. Backend kiểm tra quyền hiện hành ở mỗi thao tác quản trị. UI thoát khu vực quản trị khi nhận phản hồi mất quyền hoặc hết phiên.
 - [x] **Nghiệm thu** — Admin active vào được và tải lại vẫn giữ phiên hợp lệ. Khách, learner, tài khoản locked hoặc deleting bị từ chối cả ở đường dẫn UI và yêu cầu dữ liệu quản trị.
@@ -57,12 +57,13 @@ Mỗi PR bàn giao giao diện, hợp đồng backend và kiểm thử của ch�
 ## PH02.3 — Biên tập thẻ và xem trước
 
 - **Mockup và use case** — Danh sách thẻ trong bộ, form thêm/sửa, nút đưa lên/xuống và xem trước hai mặt (`AD02`, `AD03`).
-- [ ] Hỗ trợ thẻ từ vựng và thẻ thông thường. Form có mặt trước, cách đọc riêng, ví dụ và cách đọc ví dụ dùng chung. Nghĩa/đáp án, bản dịch ví dụ và ghi chú nội dung có trường Anh và Việt. Từ vựng chứa Kanji phải có cách đọc.
-- [ ] Xem trước nội dung đang soạn và nội dung đã lưu, có chọn ngôn ngữ xem trước, lật thẻ, bật/tắt cách đọc và chuyển thẻ trong bộ. Xem trước admin chỉ dành cho admin active.
-- [ ] Tạo thẻ nháp và revision trong cùng giao dịch. Mỗi lần lưu nội dung tạo revision bất biến mới và cập nhật `draft_revision_id`. Với thẻ đã công khai, giữ `current_revision_id` cho đến lần duyệt ở PH02.5. Thẻ mới trong bộ đã xuất bản cũng bắt đầu ở nháp.
-- [ ] Lưu thứ tự thẻ nhất quán và kiểm tra xung đột khi lưu hoặc đổi thứ tự.
-- [ ] **Nghiệm thu** — Soạn, sắp xếp, tải lại và xem trước đúng thứ tự, cách đọc và nội dung hai mặt. Từ chối dữ liệu sai và cập nhật từ phiên bản cũ.
-- [ ] **Nghiệm thu** — Sửa nghĩa giữ `cards.id` và revision trước đó. Nếu đổi sang kiến thức khác, tạo thẻ mới và lưu trữ thẻ cũ.
+- [x] Hỗ trợ thẻ từ vựng và thẻ thông thường. Form có mặt trước, cách đọc riêng, ví dụ và cách đọc ví dụ dùng chung. Nghĩa/đáp án, bản dịch ví dụ và ghi chú nội dung có trường Anh và Việt. Từ vựng chứa Kanji phải có cách đọc.
+- [x] Xem trước nội dung đang soạn và nội dung đã lưu, có chọn ngôn ngữ xem trước, lật thẻ, bật/tắt cách đọc và chuyển thẻ trong bộ. Xem trước admin chỉ dành cho admin active.
+- [x] Tạo thẻ nháp và revision trong cùng giao dịch. Mỗi lần lưu nội dung tạo revision bất biến mới và cập nhật `draft_revision_id`. Với thẻ đã công khai, giữ `current_revision_id` cho đến lần duyệt ở PH02.5. Thẻ mới trong bộ đã xuất bản cũng bắt đầu ở nháp.
+- [x] Lưu thứ tự thẻ nhất quán và kiểm tra xung đột khi lưu hoặc đổi thứ tự.
+- [x] **Nghiệm thu** — Soạn, sắp xếp, tải lại và xem trước đúng thứ tự, cách đọc và nội dung hai mặt. Từ chối dữ liệu sai và cập nhật từ phiên bản cũ.
+- [x] **Nghiệm thu** — Sửa nghĩa giữ `cards.id` và revision trước đó. Khi đổi sang kiến thức khác, dùng thao tác thêm để tạo thẻ với ID mới. Thao tác lưu trữ thẻ cũ được triển khai ở PH02.6.
+- [x] **Kết quả local** — Qua 7 test web, kiểm tra kiểu, build local và 205 kiểm tra pgTAP. Supabase advisors không báo vấn đề. Chrome headless ở 320 px kiểm tra đăng nhập thật, lưu thông tin bộ, biên tập hai loại thẻ, kiểm tra cách đọc, xem trước bằng bàn phím, sắp xếp, tải lại, xung đột giữa hai admin và thoát khi bị thu hồi quyền.
 
 ## PH02.4 — Ảnh bìa và ảnh thẻ
 

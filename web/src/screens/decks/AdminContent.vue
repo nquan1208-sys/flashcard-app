@@ -3,8 +3,9 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { AuthError } from '../../lib/i18n.ts'
 import { supabase } from '../../lib/supabase.ts'
+import CardManager from '../cards/CardManager.vue'
 import OverviewScreen from '../overview/OverviewScreen.vue'
-import type { DeckDetail, DeckForm, DeckList, DeckStatus, Overview, SavedDeck } from './content.ts'
+import type { DeckDetail, DeckForm, DeckList, DeckStatus, Overview, SavedDeck } from '../../utils/deckContent.ts'
 import DeckTable from './DeckTable.vue'
 
 const props = defineProps<{ route: string }>()
@@ -26,6 +27,7 @@ const saving = ref(false)
 const saveError = ref('')
 const conflicted = ref(false)
 const saved = ref(false)
+const deckMetaSaves = ref(0)
 let saveGeneration = 0
 const form = ref<DeckForm>({
   title: '', title_en: '', description: '', description_en: '', level_id: '', topic_id: '',
@@ -35,6 +37,11 @@ function handleAuth(status: number) {
   if (status !== 401 && status !== 403) return false
   emit('authError', status === 401 ? 'sessionExpired' : 'accessDenied')
   return true
+}
+
+function advanceDeckVersion(before: number, after: number) {
+  const deck = detail.value?.deck
+  if (deck?.row_version === before) deck.row_version = after
 }
 
 const deckId = computed(() => props.route.startsWith('#deck/') ? props.route.slice(6) : null)
@@ -144,6 +151,7 @@ async function save() {
       saveError.value = result.status === 400 ? 'invalid' : result.status === 404 ? 'notFound' : 'saveError'
     } else if (deck) {
       saved.value = true
+      deckMetaSaves.value++
       refresh.value++
     } else {
       location.hash = '#deck/' + (result.data as SavedDeck).id
@@ -262,6 +270,9 @@ async function save() {
           {{ t('content.reload') }}
         </UButton>
       </form>
+      <CardManager v-if="detail?.deck" :key="detail.deck.id" :deck-id="detail.deck.id"
+        :disabled="saving || loading || !!loadError" :metadata-saves="deckMetaSaves"
+        @auth-error="handleAuth" @deck-version="advanceDeckVersion" />
     </div>
 
     <div v-if="loading || loadError" class="content pt-0">
@@ -274,15 +285,4 @@ async function save() {
   </main>
 </template>
 
-<style scoped>
-.content { display: grid; gap: 20px; padding: clamp(16px, 4vw, 48px); }
-.content.pt-0 { padding-top: 0; }
-.actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; margin-block: 20px; }
-.panel { border: 1px solid var(--divider); border-radius: 18px; padding: clamp(14px, 2vw, 24px); background: var(--canvas); }
-.filters, .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); align-items: end; gap: 14px; }
-.fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
-label { display: grid; gap: 4px; font-weight: 650; min-width: 0; }
-input, textarea, select { width: 100%; border: 1px solid var(--input-border); border-radius: 8px; padding: 8px 12px; background: var(--canvas); font-weight: 500; }
-textarea { resize: vertical; }
-</style>
+<style scoped src="./admin-content.css"></style>

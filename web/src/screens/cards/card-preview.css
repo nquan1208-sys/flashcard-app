@@ -1,0 +1,9 @@
+.preview { display: grid; gap: 12px; }
+.face {
+  border: 1px solid var(--divider); border-radius: 12px; padding: 16px;
+  min-height: 112px; overflow-wrap: anywhere; white-space: pre-wrap;
+}
+.face-text { font-size: 1.5rem; font-weight: 700; }
+.face small { font-size: .875rem; font-weight: 500; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+select { border: 1px solid var(--input-border); border-radius: 8px; padding: 6px; background: var(--canvas); }

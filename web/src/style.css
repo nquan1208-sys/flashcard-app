@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
-@import "./utils/colors.css";
+@import "./styles/colors.css";
 
 @font-face {
   font-family: 'Plus Jakarta Sans';

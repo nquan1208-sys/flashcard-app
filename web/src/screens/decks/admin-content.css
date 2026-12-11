@@ -1,0 +1,10 @@
+.content { display: grid; gap: 20px; padding: clamp(16px, 4vw, 48px); }
+.content.pt-0 { padding-top: 0; }
+.actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; margin-block: 20px; }
+.panel { border: 1px solid var(--divider); border-radius: 18px; padding: clamp(14px, 2vw, 24px); background: var(--canvas); }
+.filters, .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); align-items: end; gap: 14px; }
+.fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+label { display: grid; gap: 4px; font-weight: 650; min-width: 0; }
+input, textarea, select { width: 100%; border: 1px solid var(--input-border); border-radius: 8px; padding: 8px 12px; background: var(--canvas); font-weight: 500; }
+textarea { resize: vertical; }

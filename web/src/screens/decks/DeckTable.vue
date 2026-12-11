@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import type { DeckSummary } from './content.ts'
+import type { DeckSummary } from '../../utils/deckContent.ts'
 
 defineProps<{ rows: DeckSummary[] }>()
 const { t, locale } = useI18n()
@@ -40,6 +40,4 @@ const { t, locale } = useI18n()
   </div>
 </template>
 
-<style scoped>
-th, td { padding: 12px; border-bottom: 1px solid var(--divider); }
-</style>
+<style scoped src="./deck-table.css"></style>

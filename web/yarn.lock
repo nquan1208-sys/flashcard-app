@@ -408,6 +408,36 @@
   dependencies:
     "@swc/helpers" "^0.5.0"
 
+"@intlify/core-base@11.4.28":
+  version "11.4.28"
+  resolved "https://registry.yarnpkg.com/@intlify/core-base/-/core-base-11.4.28.tgz#dc1a517fb7a5166fadde0a65eefa412ebe9ddea6"
+  integrity sha512-zg+DUB1H85j7xTb+VIhfllQKdlPSkrBAI1qGndLQzPa4YVbmJ5TB9jrLslbmuPL3RZds1bCw2Dwkbn3/wU/jOQ==
+  dependencies:
+    "@intlify/devtools-types" "11.4.28"
+    "@intlify/message-compiler" "11.4.28"
+    "@intlify/shared" "11.4.28"
+
+"@intlify/devtools-types@11.4.28":
+  version "11.4.28"
+  resolved "https://registry.yarnpkg.com/@intlify/devtools-types/-/devtools-types-11.4.28.tgz#7a1327bc79c40e9ae50c11516a9896b508ad138e"
+  integrity sha512-fdJ54QC5+BvHKUJ5iy8r7rblXSR0wWVoj26wh9dwQM0zMBhbIhvI3AGm2BW1PMg1pgKC1Up3CjbwBLm2acyNjQ==
+  dependencies:
+    "@intlify/core-base" "11.4.28"
+    "@intlify/shared" "11.4.28"
+
+"@intlify/message-compiler@11.4.28":
+  version "11.4.28"
+  resolved "https://registry.yarnpkg.com/@intlify/message-compiler/-/message-compiler-11.4.28.tgz#ed30e12d46673e4c727edc01fded15226f6a699a"
+  integrity sha512-wsel+xJWCqD94Uuzw1dIyQlxDS7TmQXa7/kh6XkyLMbfXLMYQpYTedFvYTjkPN3l2zxU0T9gR28QIMBUl42WjQ==
+  dependencies:
+    "@intlify/shared" "11.4.28"
+    source-map-js "^1.2.2"
+
+"@intlify/shared@11.4.28":
+  version "11.4.28"
+  resolved "https://registry.yarnpkg.com/@intlify/shared/-/shared-11.4.28.tgz#3716a9ada453f1ebe89cdb344be4daab60bdb3a0"
+  integrity sha512-Sl1S6zEZlt6xEPfth+JFtNh9IuLwLywtS1wNq8awbj01TNUs4IlGw8ZaBWTjPOP37L4UbLNZ/yksYR00Rt3wzw==
+
 "@jridgewell/gen-mapping@^0.3.5":
   version "0.3.13"
   resolved "https://registry.yarnpkg.com/@jridgewell/gen-mapping/-/gen-mapping-0.3.13.tgz#6342a19f44347518c93e43b1ac69deb3c4656a1f"
@@ -1307,6 +1337,11 @@
   dependencies:
     "@vue/compiler-dom" "3.5.45"
     "@vue/shared" "3.5.45"
+
+"@vue/devtools-api@^6.5.0":
+  version "6.6.4"
+  resolved "https://registry.yarnpkg.com/@vue/devtools-api/-/devtools-api-6.6.4.tgz#cbe97fe0162b365edc1dba80e173f90492535343"
+  integrity sha512-sGhTPMuXqZ1rVOk32RylztWkfXTRhuS7vgAKv0zjqk8gbsHkJ7xfFf+jbySxt7tWObEJwyKaHMikV/WGDiQm8g==
 
 "@vue/language-core@3.3.13":
   version "3.3.13"
@@ -2696,6 +2731,16 @@ vue-demi@>=0.13.0, vue-demi@>=0.14.8:
   version "0.14.10"
   resolved "https://registry.yarnpkg.com/vue-demi/-/vue-demi-0.14.10.tgz#afc78de3d6f9e11bf78c55e8510ee12814522f04"
   integrity sha512-nMZBOwuzabUO0nLgIcc6rycZEebF6eeUfaiQx9+WSk8e29IbLvPU9feI6tqW4kTo3hvoYAJkMh8n8D0fuISphg==
+
+vue-i18n@11.4.28:
+  version "11.4.28"
+  resolved "https://registry.yarnpkg.com/vue-i18n/-/vue-i18n-11.4.28.tgz#03de05980479ed283e7e38617f4a1dd8c959785d"
+  integrity sha512-+xITTwVTr3WObpjcfeKmh8hDAnupGfYweoS5GIze3bPw4OKUr8ZJdRKmGICxbzn8vgHgH8Qyn0eBZQowpOFyFA==
+  dependencies:
+    "@intlify/core-base" "11.4.28"
+    "@intlify/devtools-types" "11.4.28"
+    "@intlify/shared" "11.4.28"
+    "@vue/devtools-api" "^6.5.0"
 
 vue-tsc@3.3.13:
   version "3.3.13"

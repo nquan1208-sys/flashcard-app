@@ -1,6 +1,6 @@
 # PH02 — Web admin quản lý nội dung
 
-**Trạng thái** — PH02.1 đã nghiệm thu local. PH02.2–PH02.6 chưa triển khai.
+**Trạng thái** — PH02.1 và PH02.1.2 đã nghiệm thu local. PH02.2–PH02.6 chưa triển khai.
 
 Admin có thể tạo bộ flashcard chính thức, biên tập thẻ và ảnh, xem trước, rồi xuất bản qua web admin. Kết thúc PH02, PH03 có nội dung thật và hợp đồng đọc để xây luồng khám phá và học thử.
 
@@ -17,11 +17,12 @@ Tham chiếu [kế hoạch tổng thể](../flashcard-implementation-plan.md#ph0
 | Mốc | Màn hình hoặc chức năng | Phụ thuộc | PR dự kiến |
 |---|---|---|---|
 | PH02.1 | Đăng nhập, đăng xuất và khung quản trị | PH01 | 1 |
-| PH02.2 | Tổng quan, danh sách và thông tin bộ thẻ | PH02.1 | 2 |
-| PH02.3 | Soạn thẻ, sắp xếp và xem trước bản nháp | PH02.2 | 3 |
-| PH02.4 | Ảnh bìa và ảnh thẻ | PH02.3 | 4 |
-| PH02.5 | Xuất bản và cung cấp nội dung công khai | PH02.4 | 5 |
-| PH02.6 | Lưu trữ, gỡ khẩn cấp và khôi phục | PH02.5 | 6 |
+| PH02.1.2 | Cấu hình ngôn ngữ và giao diện bộ chọn | PH02.1 | 2 |
+| PH02.2 | Tổng quan, danh sách và thông tin bộ thẻ | PH02.1.2 | 3 |
+| PH02.3 | Soạn thẻ, sắp xếp và xem trước bản nháp | PH02.2 | 4 |
+| PH02.4 | Ảnh bìa và ảnh thẻ | PH02.3 | 5 |
+| PH02.5 | Xuất bản và cung cấp nội dung công khai | PH02.4 | 6 |
+| PH02.6 | Lưu trữ, gỡ khẩn cấp và khôi phục | PH02.5 | 7 |
 
 Mỗi PR bàn giao giao diện, hợp đồng backend và kiểm thử của chức năng tương ứng. Điều hướng chỉ hiện các chức năng đã dùng được. Các màn hình có trạng thái tải, rỗng, lỗi và đang lưu phù hợp với thao tác.
 
@@ -35,9 +36,15 @@ Mỗi PR bàn giao giao diện, hợp đồng backend và kiểm thử của ch�
 - [x] **Nghiệm thu** — Token admin cấp trước khi khóa hoặc thu hồi quyền bị chặn ở lần gọi quản trị tiếp theo. Đăng xuất chặn truy cập lại khu vực quản trị, kể cả ở tab khác. Khi mất mạng, phiên cục bộ được xóa.
 - [x] Ghi kết quả local. Test web, typecheck, build local, 137 kiểm tra pgTAP và kiểm thử DOM với Chrome headless đều qua.
 
-## PH02.2 — Tổng quan và quản lý bộ thẻ
+## PH02.1.2 — Cấu hình ngôn ngữ và giao diện bộ chọn
 
-- [ ] Bổ sung bộ chọn English/Tiếng Việt trên màn đăng nhập và thanh trên cùng của web admin. Lưu theo trình duyệt, mặc định Tiếng Việt. Dịch đầy đủ từng màn khi triển khai, kể cả các màn PH04.
+- [x] Dùng `vue-i18n` ở chế độ Composition API với cấu hình dùng chung trong `web/` và bản dịch Tiếng Việt (`vi`), English (`en`). Lưu lựa chọn theo trình duyệt bằng `localStorage` và dùng Tiếng Việt khi chưa có lựa chọn hoặc giá trị lưu không hợp lệ. [Tài liệu Vue I18n](https://vue-i18n.intlify.dev/guide/advanced/composition)
+- [x] Dùng chung một component Vue theo [bộ chọn trong wireframe](../../wireframe/app/languages.js#L734). Đặt dưới logo và trước tiêu đề trên màn đăng nhập, đồng thời đặt bên phải thanh trên cùng của web admin. Hiển thị nhãn **Ngôn ngữ giao diện** hoặc **Language** theo ngôn ngữ hiện tại, cùng danh sách thả xuống gồm **Tiếng Việt** rồi **English**.
+- [x] Cập nhật ngay nội dung đăng nhập và khung quản trị khi đổi ngôn ngữ, gồm trạng thái tải, lỗi, tiêu đề trang và thuộc tính `lang` của tài liệu. Giữ dữ liệu đang nhập. Dùng cấu hình này để dịch các màn mới khi triển khai, kể cả các màn PH04.
+- [x] **Nghiệm thu** — Bộ chọn ở cả hai vị trí khớp wireframe, dùng được bằng bàn phím và vừa màn hình hẹp. Trình duyệt mới mở bằng Tiếng Việt. Đổi sang English từ màn đăng nhập, đăng nhập rồi tải lại vẫn giữ English. Đổi về Tiếng Việt từ thanh trên cùng, đăng xuất và kiểm tra màn đăng nhập hiển thị Tiếng Việt.
+- [x] Ghi kết quả local. Qua 5 bài kiểm thử, kiểm tra kiểu, build local và kiểm tra DOM bằng Chrome headless ở 320 px và 1280 px. Đã kiểm tra đổi ngôn ngữ khi đang tải phiên hoặc đang hiển thị lỗi, cùng luồng đăng nhập và đăng xuất bằng tài khoản admin local.
+
+## PH02.2 — Tổng quan và quản lý bộ thẻ
 
 - **Mockup và use case** — Tổng quan nội dung, bộ vừa cập nhật, danh sách có tìm kiếm và lọc, form tạo/sửa thông tin bộ (`AD01`, `AD02`).
 - [ ] Hiển thị số bộ chính thức, bộ nháp, bộ đã xuất bản, tổng số thẻ và các bộ vừa cập nhật từ dữ liệu thật. Danh sách hỗ trợ tìm theo tên hoặc chủ đề, lọc trạng thái, cấp độ và chủ đề.
@@ -87,6 +94,7 @@ Mỗi PR bàn giao giao diện, hợp đồng backend và kiểm thử của ch�
 
 ## Nghiệm thu và bàn giao PH02
 
+- [x] Kiểm tra bộ chọn ngôn ngữ trên màn đăng nhập và thanh trên cùng, gồm đổi bằng bàn phím, trạng thái lỗi và lưu lựa chọn qua tải lại.
 - [ ] Web admin local đi qua luồng đăng nhập → tạo bộ → thêm và xếp thẻ → gắn ảnh → xem trước → xuất bản → lưu trữ, gỡ khẩn cấp và khôi phục về nháp.
 - [ ] Kiểm thử backend trên local/test với khách, learner, người đang theo học, admin active và tài khoản mất quyền. Kiểm tra RLS/grants, hợp đồng đọc/ghi, lịch sử revision, ảnh và audit. Dùng fixture học tập cho các điều kiện PH03 chưa có UI.
 - [ ] Ghi kết quả kiểm thử UI, kiểm tra kiểu và build từ `web/`, cùng kết quả kiểm thử DB từ repository root theo quy ước `rtk`.

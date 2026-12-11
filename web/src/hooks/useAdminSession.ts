@@ -1,12 +1,13 @@
 import { isAuthRetryableFetchError } from '@supabase/supabase-js'
 import type { Session } from '@supabase/supabase-js'
 import { onMounted, onUnmounted, ref } from 'vue'
-import { adminSessionKey, supabase } from './supabase.ts'
+import type { AuthError } from '../lib/i18n.ts'
+import { adminSessionKey, supabase } from '../lib/supabase.ts'
 
 export function useAdminSession() {
   const page = ref<'loading' | 'login' | 'retry' | 'admin'>('loading')
   const email = ref('')
-  const message = ref('')
+  const messageKeys = ref<AuthError[]>([])
   const busy = ref(false)
   let session: Session | null = null
   let revision = 0
@@ -18,7 +19,7 @@ export function useAdminSession() {
     page.value = 'login'
   }
 
-  async function signOut(reason = '') {
+  async function signOut(reason?: AuthError) {
     let stored: string | null = null
     try {
       stored = localStorage.getItem(adminSessionKey)
@@ -27,7 +28,8 @@ export function useAdminSession() {
     }
     busy.value = true
     closeAdmin()
-    message.value = reason
+    const reasons = reason ? [reason] : []
+    messageKeys.value = reasons
     try {
       const { error } = await supabase.auth.signOut({ scope: 'local' })
       if (error) {
@@ -35,8 +37,7 @@ export function useAdminSession() {
         if (stored !== null && localStorage.getItem(adminSessionKey) === stored) {
           localStorage.removeItem(adminSessionKey)
         }
-        message.value = [reason, 'Phiên trên trình duyệt đã kết thúc. Chưa xác nhận thu hồi phiên trên máy chủ.']
-          .filter(Boolean).join(' ')
+        messageKeys.value = [...reasons, 'localSessionEnded']
       }
     } finally {
       busy.value = false
@@ -51,16 +52,16 @@ export function useAdminSession() {
     if (check !== revision) return
 
     if (status === 401) {
-      await signOut('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')
+      await signOut('sessionExpired')
     } else if (status === 403 || (!error && (data?.role !== 'admin' || data.status !== 'active'))) {
-      await signOut('Tài khoản này không có quyền truy cập quản trị.')
+      await signOut('accessDenied')
     } else if (error) {
       email.value = ''
-      message.value = 'Chưa kiểm tra được quyền quản trị. Vui lòng thử lại.'
+      messageKeys.value = ['accessCheckFailed']
       page.value = 'retry'
     } else {
       email.value = current.user.email ?? ''
-      message.value = ''
+      messageKeys.value = []
       page.value = 'admin'
     }
   }
@@ -68,18 +69,18 @@ export function useAdminSession() {
   async function signIn(address: string, password: string) {
     if (busy.value) return
     busy.value = true
-    message.value = ''
+    messageKeys.value = []
     const attempt = ++revision
     try {
       const { data, error } = await supabase.auth.signInWithPassword({ email: address, password })
       if (attempt !== revision) return
       if (error || !data.session) {
         if (isAuthRetryableFetchError(error)) {
-          message.value = 'Không thể kết nối để đăng nhập. Vui lòng thử lại.'
+          messageKeys.value = ['signInUnavailable']
         } else if (error?.status === 429) {
-          message.value = 'Có quá nhiều lần thử. Vui lòng đợi rồi đăng nhập lại.'
+          messageKeys.value = ['tooManyAttempts']
         } else {
-          message.value = 'Email hoặc mật khẩu không đúng.'
+          messageKeys.value = ['invalidCredentials']
         }
         return
       }
@@ -109,7 +110,7 @@ export function useAdminSession() {
 
   const { data: { subscription } } = supabase.auth.onAuthStateChange((event, current) => {
     if (event === 'SIGNED_OUT') {
-      if (session && !busy.value) message.value = 'Phiên đăng nhập đã kết thúc.'
+      if (session && !busy.value) messageKeys.value = ['sessionEnded']
       closeAdmin()
       return
     }
@@ -145,5 +146,5 @@ export function useAdminSession() {
     window.removeEventListener('storage', onStorage)
   })
 
-  return { page, email, message, busy, signIn, signOut, retry }
+  return { page, email, messageKeys, busy, signIn, signOut, retry }
 }

@@ -1,0 +1,11 @@
+.overview { width: min(100%, 1320px); margin-inline: auto; padding: 32px clamp(16px, 4vw, 48px) 48px; }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, .65fr); align-items: center; overflow: hidden; min-height: 250px; background: var(--surface); border-radius: 20px; padding: 32px clamp(24px, 4vw, 44px); gap: 24px; }
+.hero p { max-width: 38ch; margin-top: 12px; }
+
+@media (max-width: 800px) {
+  .overview { padding-top: 24px; }
+}
+@media (max-width: 560px) {
+  .hero { grid-template-columns: 1fr; }
+  .hero-art { display: none; }
+}

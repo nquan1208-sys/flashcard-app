@@ -1,0 +1,32 @@
+import type vi from './vi.ts'
+
+export default {
+  language: 'Language',
+  skipToMain: 'Skip to main content',
+  signIn: 'Sign in',
+  signOut: 'Sign out',
+  checkSession: 'Checking your session…',
+  retry: 'Try again',
+  email: 'Email',
+  password: 'Password',
+  loginIntro: 'Sign in to manage Japanese flashcards.',
+  loginArtTitle: 'Japanese flashcards',
+  loginArtDescription: 'Write cards, check both sides and publish.',
+  admin: 'Admin',
+  adminBrand: 'Content administration',
+  adminNavigation: 'Admin navigation',
+  administrator: 'Administrator',
+  overview: 'Overview',
+  overviewTitle: 'Content overview',
+  overviewDescription: 'Manage Japanese decks from draft through publication.',
+  authError: {
+    localSessionEnded: 'Your browser session has ended. Server-side sign-out could not be confirmed.',
+    sessionExpired: 'Your session has expired. Please sign in again.',
+    accessDenied: 'This account does not have admin access.',
+    accessCheckFailed: 'Could not verify admin access. Please try again.',
+    signInUnavailable: 'Could not connect to sign in. Please try again.',
+    tooManyAttempts: 'Too many attempts. Wait a moment and try again.',
+    invalidCredentials: 'The email or password is incorrect.',
+    sessionEnded: 'Your session has ended.',
+  },
+} satisfies typeof vi

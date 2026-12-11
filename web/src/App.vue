@@ -1,17 +1,29 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, watch } from 'vue'
+import { en, vi } from '@nuxt/ui/locale'
+import { computed, nextTick, onMounted, onUnmounted, watch, watchEffect } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AdminBrand from './components/AdminBrand.vue'
-import FlashcardArt from './components/FlashcardArt.vue'
-import { useAdminSession } from './lib/useAdminSession.ts'
+import LanguagePicker from './components/LanguagePicker.vue'
+import { useAdminSession } from './hooks/useAdminSession.ts'
+import { saveAdminLocale } from './lib/i18n.ts'
 import LoginScreen from './screens/login/LoginScreen.vue'
+import OverviewScreen from './screens/overview/OverviewScreen.vue'
 
-const { page, email, message, busy, signIn, signOut, retry } = useAdminSession()
+const { locale, t } = useI18n()
+const { page, email, messageKeys, busy, signIn, signOut, retry } = useAdminSession()
+const message = computed(() => messageKeys.value.map(key => t(`authError.${key}`)).join(' '))
+
+watch(locale, value => saveAdminLocale(value))
+watchEffect(() => {
+  document.documentElement.lang = locale.value
+  document.title = `${t(page.value === 'admin' ? 'overview' : 'signIn')} · Nihongo Cards`
+})
+
 function focusMain() {
   document.getElementById('main')?.focus()
 }
 
 watch(page, async (current, previous) => {
-  document.title = `${current === 'admin' ? 'Tổng quan' : 'Đăng nhập'} · Nihongo Cards`
   if (current === 'admin') {
     normalizeOverview()
   }
@@ -32,36 +44,31 @@ onUnmounted(() => window.removeEventListener('hashchange', normalizeOverview))
 </script>
 
 <template>
-  <UApp>
-    <a class="skip" href="#main" @click.prevent="focusMain">Đến nội dung chính</a>
+  <UApp :locale="locale === 'en' ? en : vi">
+    <a class="skip" href="#main" @click.prevent="focusMain">{{ t('skipToMain') }}</a>
 
     <div v-if="page === 'admin'" class="shell">
       <aside class="sidebar">
         <a href="#overview"><AdminBrand /></a>
-        <nav aria-label="Điều hướng quản trị">
+        <nav :aria-label="t('adminNavigation')">
           <UButton to="#overview" aria-current="page" color="neutral" variant="ghost" class="nav-link">
-            <span aria-hidden="true">▦</span> Tổng quan
+            <span aria-hidden="true">▦</span> {{ t('overview') }}
           </UButton>
         </nav>
         <div class="account">
           <div class="identity">
             <span class="avatar" aria-hidden="true">AD</span>
-            <div><strong>Quản trị viên</strong><small>{{ email }}</small></div>
+            <div><strong>{{ t('administrator') }}</strong><small>{{ email }}</small></div>
           </div>
-          <UButton color="neutral" variant="ghost" class="logout" @click="signOut()">Đăng xuất</UButton>
+          <UButton color="neutral" variant="ghost" class="logout" @click="signOut()">{{ t('signOut') }}</UButton>
         </div>
       </aside>
       <div class="workspace">
-        <header class="topbar">Quản trị <span aria-hidden="true">/</span> <strong>Tổng quan</strong></header>
-        <main id="main" class="overview" tabindex="-1">
-          <section class="hero">
-            <div>
-              <h1>Tổng quan nội dung</h1>
-              <p>Quản lý bộ thẻ tiếng Nhật từ bản nháp đến thư viện người học.</p>
-            </div>
-            <FlashcardArt />
-          </section>
-        </main>
+        <header class="topbar">
+          <div>{{ t('admin') }} <span aria-hidden="true">/</span> <strong>{{ t('overview') }}</strong></div>
+          <LanguagePicker />
+        </header>
+        <OverviewScreen />
       </div>
     </div>
 

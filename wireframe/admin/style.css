@@ -234,3 +234,7 @@ input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true]
   .topbar { align-items: flex-start; }
   .demo { text-align: right; }
 }
+
+.language-picker { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .4rem; font-size: .875rem; }
+.language-picker select { max-width: 100%; font: inherit; }
+.language-fallback { display: block; font-size: .75rem; font-weight: normal; }

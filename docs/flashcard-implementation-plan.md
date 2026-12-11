@@ -23,7 +23,7 @@ Kế hoạch gồm 6 phase lớn để xác định thứ tự phát triển, ph
 | Backend | Supabase Auth, PostgreSQL và Storage; database theo mô hình 16 bảng nghiệp vụ đã chốt |
 | Web | Vue 3, TypeScript, Vite, Nuxt UI và Tailwind; một codebase có khu vực admin và người học |
 | App | Flutter; Signals cho state, Riverpod cho dependency injection; theo cấu trúc Counter hiện có |
-| Ngôn ngữ | Giữ hỗ trợ Anh/Việt và quy ước localization của dự án |
+| Ngôn ngữ | English và Tiếng Việt cho giao diện người học, nội dung giải nghĩa và giao diện quản trị |
 
 Tại thời điểm lập kế hoạch, repository mới có starter, chưa có các luồng nghiệp vụ flashcard. Khi mở mỗi phase phải kiểm tra lại code và kết quả những phase trước, không giả định hiện trạng vẫn giữ nguyên.
 
@@ -34,6 +34,7 @@ Tại thời điểm lập kế hoạch, repository mới có starter, chưa có
 **Các quyết định giữ nguyên:**
 
 - Đăng ký không cần xác minh email; không có chức năng đổi email.
+- Người học dùng một lựa chọn cho giao diện và phần giải nghĩa. Nếu thiếu bản nghĩa, hiển thị bản có sẵn kèm nhãn. Admin chọn ngôn ngữ giao diện theo trình duyệt và chọn ngôn ngữ xem trước ngay trong trình biên tập.
 - Mỗi bộ tối đa một chủ đề; thiết lập học nằm trong hồ sơ.
 - Nội dung cá nhân và ghi chú riêng chỉ thuộc người học, không tự mở quyền đọc cho admin.
 - App và web dùng chung tài khoản, dữ liệu và quy tắc tính lịch ôn.
@@ -108,7 +109,7 @@ Thứ tự mặc định là PH01 đến PH06. Nếu cần ưu tiên khác, đi�
 **Phạm vi chính:**
 
 - Đăng nhập admin, điều hướng, kiểm tra quyền và tổng quan nội dung cơ bản.
-- Tạo/sửa bộ và thẻ với Kanji, Hiragana, nghĩa, ví dụ và ghi chú nội dung.
+- Tạo/sửa bộ và thẻ với phần Nhật dùng chung và các bản giải nghĩa Anh/Việt. Cho phép xuất bản với một bản nghĩa. Giao diện admin hỗ trợ cả hai ngôn ngữ.
 - Ảnh bìa, ảnh thẻ và vòng đời tệp theo quyền truy cập.
 - Xem trước, xuất bản, lưu trữ, khôi phục và gỡ nội dung.
 - Backend phục vụ nội dung công khai, xem trước giới hạn và quản lý phiên bản thẻ.
@@ -127,7 +128,7 @@ Thứ tự mặc định là PH01 đến PH06. Nếu cần ưu tiên khác, đi�
 
 - Đăng ký, đăng nhập, đăng xuất, khôi phục mật khẩu và điều hướng theo phiên.
 - Khám phá, xem chi tiết, học thử và thêm/gỡ bộ trong thư viện.
-- Cấu hình cách học, hiện/ẩn Hiragana, lật thẻ và đánh giá mức nhớ.
+- Chọn và lưu English/Tiếng Việt, đổi giao diện và phần giải nghĩa trong cùng revision. Cấu hình cách học, hiện/ẩn Hiragana, lật thẻ và đánh giá mức nhớ.
 - Học thẻ mới, ôn thẻ đến hạn, tạm dừng/tiếp tục phiên và kết quả buổi học.
 - Backend tính lịch ôn, lưu tiến độ và chống ghi trùng hoặc ghi đè sai.
 
@@ -143,7 +144,7 @@ Thứ tự mặc định là PH01 đến PH06. Nếu cần ưu tiên khác, đi�
 
 **Phạm vi chính:**
 
-- Người học tạo/sửa bộ và thẻ riêng có chữ, cách đọc, ảnh và ghi chú cá nhân.
+- Người học tạo/sửa bộ và thẻ riêng có chữ, cách đọc, ảnh, nghĩa bằng một hoặc cả hai ngôn ngữ và ghi chú cá nhân.
 - Lưu trữ/khôi phục nội dung cá nhân và xử lý xung đột chỉnh sửa.
 - Tiến độ, lịch sử, reset và trải nghiệm tiếp tục học giữa các thiết bị.
 - Hồ sơ, thiết lập học, đổi mật khẩu và xóa tài khoản.
@@ -164,7 +165,7 @@ Thứ tự mặc định là PH01 đến PH06. Nếu cần ưu tiên khác, đi�
 - Khu vực người học tách khỏi admin, tài khoản và hồ sơ trên web.
 - Khám phá, học thử, thư viện và quản lý bộ/thẻ cá nhân.
 - Học mới, ôn tập, Hiragana, ghi chú, tiến độ và reset.
-- Đồng bộ phiên và dữ liệu giữa web/app; sử dụng cùng thuật toán backend.
+- Đồng bộ phiên, ngôn ngữ và dữ liệu giữa web/app; sử dụng cùng thuật toán backend.
 - Responsive, bàn phím và các trạng thái tương tác phù hợp với trình duyệt.
 
 **Đầu ra và điều kiện hoàn thành:** Cùng tài khoản nhìn thấy thư viện và nội dung riêng đúng trên cả hai nền tảng. Có thể tạo nội dung trên web, học trên app và tiếp tục trên web mà không nhân lượt hoặc ghi đè tiến độ. Người học không được truy cập chức năng quản trị.
@@ -172,6 +173,8 @@ Thứ tự mặc định là PH01 đến PH06. Nếu cần ưu tiên khác, đi�
 **Cần chốt khi lập plan nhỏ:** Mức tái sử dụng của code web admin, bố cục web học, thứ tự đưa feature lên web và hành vi khi nhiều tab cùng mở. Những hợp đồng backend đã ổn định được dùng lại; thay đổi cần thiết phải được kiểm tra tương thích với app.
 
 ### PH06 Tích hợp và phát hành
+
+Nghiệm thu giao diện Anh/Việt, bản nghĩa thay thế và tiến độ khi đổi ngôn ngữ rồi tiếp tục phiên trên thiết bị khác.
 
 **Mục tiêu:** Xác nhận toàn bộ hành trình từ admin tạo nội dung đến học trên app/web đã hoạt động và có thể vận hành.
 

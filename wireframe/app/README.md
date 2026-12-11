@@ -1,6 +1,6 @@
 # Nihongo Cards · Mobile MVP mockup
 
-Mockup HTML tương tác cho **34 màn hình**, giao diện tiếng Việt theo hệ thiết kế Planz, với nền sáng, thẻ kem đào, nút cam và xanh. Không cần package, build step hoặc kết nối mạng.
+Mockup HTML tương tác cho **34 màn hình**, giao diện English và Tiếng Việt theo hệ thiết kế Planz, với nền sáng, thẻ kem đào, nút cam và xanh. Không cần package, build step hoặc kết nối mạng.
 
 ## Mở bản mockup
 
@@ -89,6 +89,6 @@ DOM test cần Node 22+ có WebSocket tích hợp và Chrome. Mặc định dùn
 
 - Không API, auth thật, upload thật, email thật, backend SRS hoặc đồng bộ đa thiết bị. Khoảng ôn 10 phút/1/3/7 ngày chỉ minh họa.
 - Dữ liệu, mật khẩu giả và ảnh chọn từ máy chỉ tồn tại trong bộ nhớ trang. Tải lại mất mọi thay đổi. Quyền riêng tư chỉ được minh họa, không phải kiểm thử phân quyền backend.
-- Tiếng Việt là ngôn ngữ giao diện khả dụng trong bản demo.
+- Chọn English hoặc Tiếng Việt ở Cài đặt chung hoặc màn khách. Lựa chọn lưu theo trình duyệt. Khi thiếu bản nghĩa, bản hiện có kèm nhãn ngôn ngữ.
 - Không dựng yêu thích, báo lỗi, quản lý phiên đăng nhập khác, AI, offline, thanh toán hoặc chia sẻ cộng đồng. Không thay đổi Flutter, web người học, admin hay hosted project.
 - Chưa xác minh hình thức bằng screenshot, trên thiết bị thật hoặc trình duyệt ngoài Chrome.

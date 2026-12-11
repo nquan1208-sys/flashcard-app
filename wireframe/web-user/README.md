@@ -10,6 +10,8 @@ Mockup dùng giao diện web responsive theo [hệ thiết kế Planz](../../doc
 
 Dùng tài khoản mẫu `demo@nihongo.test` / `demo1234`. Thao tác tài khoản, ảnh và lịch ôn là giả lập. Dữ liệu chỉ tồn tại trong bộ nhớ của trang và được khởi tạo lại khi tải lại.
 
+Chọn English hoặc Tiếng Việt trong Cài đặt chung hoặc khi xem với tư cách khách. Bản mẫu lưu lựa chọn theo trình duyệt.
+
 ## Kiểm tra
 
 ```sh

@@ -37,17 +37,19 @@ Mỗi PR bàn giao giao diện, hợp đồng backend và kiểm thử của ch�
 
 ## PH02.2 — Tổng quan và quản lý bộ thẻ
 
+- [ ] Bổ sung bộ chọn English/Tiếng Việt trên màn đăng nhập và thanh trên cùng của web admin. Lưu theo trình duyệt, mặc định Tiếng Việt. Dịch đầy đủ từng màn khi triển khai, kể cả các màn PH04.
+
 - **Mockup và use case** — Tổng quan nội dung, bộ vừa cập nhật, danh sách có tìm kiếm và lọc, form tạo/sửa thông tin bộ (`AD01`, `AD02`).
 - [ ] Hiển thị số bộ chính thức, bộ nháp, bộ đã xuất bản, tổng số thẻ và các bộ vừa cập nhật từ dữ liệu thật. Danh sách hỗ trợ tìm theo tên hoặc chủ đề, lọc trạng thái, cấp độ và chủ đề.
-- [ ] Tạo bộ `official` ở trạng thái `draft`. Sửa tên, mô tả, cấp độ và tối đa một chủ đề từ danh mục active. Giữ ID bộ, đối chiếu `row_version` để phát hiện chỉnh sửa đồng thời và báo cách tải lại dữ liệu. Phần ảnh bìa được nối ở PH02.4.
+- [ ] Tạo bộ `official` ở trạng thái `draft`. Sửa tên và mô tả Anh/Việt, cấp độ và tối đa một chủ đề từ danh mục active. Giữ ID bộ, đối chiếu `row_version` để phát hiện chỉnh sửa đồng thời và báo cách tải lại dữ liệu. Phần ảnh bìa được nối ở PH02.4.
 - [ ] **Nghiệm thu** — Tạo hoặc sửa bộ rồi tải lại vẫn thấy dữ liệu. Tổng quan và danh sách phản ánh thay đổi. Bộ chính thức không thể chuyển thành bộ cá nhân.
 - [ ] **Nghiệm thu** — Khi hai admin cùng sửa, yêu cầu mang phiên bản cũ bị từ chối và dữ liệu đã lưu được giữ. Bộ nháp và bộ cá nhân không xuất hiện ở đường đọc công khai.
 
 ## PH02.3 — Biên tập thẻ và xem trước
 
 - **Mockup và use case** — Danh sách thẻ trong bộ, form thêm/sửa, nút đưa lên/xuống và xem trước hai mặt (`AD02`, `AD03`).
-- [ ] Hỗ trợ thẻ từ vựng và thẻ thông thường. Form có mặt trước, cách đọc riêng, nghĩa/đáp án, ví dụ, cách đọc ví dụ, bản dịch và ghi chú nội dung. Từ vựng chứa Kanji phải có cách đọc.
-- [ ] Xem trước nội dung đang soạn và nội dung đã lưu, có lật thẻ, bật/tắt cách đọc và chuyển thẻ trong bộ. Xem trước admin chỉ dành cho admin active.
+- [ ] Hỗ trợ thẻ từ vựng và thẻ thông thường. Form có mặt trước, cách đọc riêng, ví dụ và cách đọc ví dụ dùng chung. Nghĩa/đáp án, bản dịch ví dụ và ghi chú nội dung có trường Anh và Việt. Từ vựng chứa Kanji phải có cách đọc.
+- [ ] Xem trước nội dung đang soạn và nội dung đã lưu, có chọn ngôn ngữ xem trước, lật thẻ, bật/tắt cách đọc và chuyển thẻ trong bộ. Xem trước admin chỉ dành cho admin active.
 - [ ] Tạo thẻ nháp và revision trong cùng giao dịch. Mỗi lần lưu nội dung tạo revision bất biến mới và cập nhật `draft_revision_id`. Với thẻ đã công khai, giữ `current_revision_id` cho đến lần duyệt ở PH02.5. Thẻ mới trong bộ đã xuất bản cũng bắt đầu ở nháp.
 - [ ] Lưu thứ tự thẻ nhất quán và kiểm tra xung đột khi lưu hoặc đổi thứ tự.
 - [ ] **Nghiệm thu** — Soạn, sắp xếp, tải lại và xem trước đúng thứ tự, cách đọc và nội dung hai mặt. Từ chối dữ liệu sai và cập nhật từ phiên bản cũ.
@@ -66,10 +68,10 @@ Mỗi PR bàn giao giao diện, hợp đồng backend và kiểm thử của ch�
 ## PH02.5 — Xuất bản và cung cấp nội dung công khai
 
 - **Mockup và use case** — Xem trước trước khi xuất bản, xác nhận xuất bản bộ và duyệt thẻ riêng trong bộ đã xuất bản (`AD06`, hợp đồng đọc cho `G01`–`G03`).
-- [ ] Kiểm tra bộ có ít nhất một thẻ hợp lệ, các trường bắt buộc đầy đủ và ảnh được tham chiếu đều `ready`. Khi xuất bản bộ, xác nhận tập thẻ sẽ công khai.
+- [ ] Kiểm tra bộ có ít nhất một thẻ hợp lệ, các trường bắt buộc đầy đủ và ảnh được tham chiếu đều `ready`. Cho xuất bản với một bản nghĩa hợp lệ và cảnh báo bản còn thiếu. Khi xuất bản bộ, xác nhận tập thẻ sẽ công khai.
 - [ ] Khi thêm hoặc sửa thẻ trong bộ đã xuất bản, duyệt riêng để đưa revision nháp thành revision hiện hành. Cập nhật trạng thái, con trỏ revision và audit trong cùng giao dịch. Giữ định danh thẻ, tiến độ, ghi chú và các revision đã được lịch sử tham chiếu.
 - [ ] Cung cấp danh sách, chi tiết bộ `official/published` và preview công khai tối đa 5 thẻ `active` theo thứ tự cố định, chỉ lấy revision hiện hành. Giới hạn do backend áp dụng và không cho lấy thêm thẻ bằng offset, ID trực tiếp hoặc truy vấn bảng. Chỉ cấp ảnh bìa và ảnh của nội dung được phép đọc qua đường công khai.
-- [ ] Bàn giao shape dữ liệu, bộ lọc, phân trang danh sách, giới hạn preview và cách xử lý khi bộ không còn khả dụng cho PH03.
+- [ ] Bàn giao shape dữ liệu gồm các trường Anh/Việt và quy tắc gắn nhãn khi hiển thị bản thay thế, bộ lọc, phân trang danh sách, giới hạn preview và cách xử lý khi bộ không còn khả dụng cho PH03.
 - [ ] **Nghiệm thu** — Admin tạo bộ có Kanji, Hiragana và ảnh, xem trước rồi xuất bản. Client chỉ dùng publishable key đọc được bộ và preview đúng phạm vi. Bộ rỗng, thẻ lỗi hoặc ảnh chưa sẵn sàng bị từ chối xuất bản. Learner không đọc được bản nháp bằng URL hoặc truy cập dữ liệu trực tiếp (`AT18`).
 - [ ] **Nghiệm thu** — Sau khi duyệt revision, nội dung mới xuất hiện và tiến độ vẫn giữ (`AT11`). Lỗi ghi audit làm giao dịch thất bại (`AT27`).
 

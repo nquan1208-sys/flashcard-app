@@ -137,3 +137,12 @@ test('free practice keeps official progress unchanged', () => {
   assert.deepEqual(s.events, before)
   assert.equal(M.progress(s, M.deckById(s, 'mine')).learned, 0)
 })
+
+test('one language can satisfy the answer and fallback keeps the translation in that language', () => {
+  const card = { type: 'vocab', front: '本', reading: 'ほん', meaningEn: 'Book', translationEn: 'I read books.', contentNote: 'Ghi chú' }
+  assert.deepEqual(M.validateCard(card), {})
+  assert.deepEqual(M.localizedCard(card, 'vi'), {
+    language: 'en', meaning: 'Book', translation: 'I read books.', contentNote: undefined,
+  })
+  assert.equal(M.localizedCard({ ...card, meaning: 'Sách' }, 'vi').meaning, 'Sách')
+})

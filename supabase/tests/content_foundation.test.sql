@@ -58,6 +58,16 @@ select deck_id, owner_id, kind, status, title from content_fixtures;
 
 select lives_ok($$insert into public.cards (id, deck_id)
   select card_id, deck_id from content_fixtures$$, 'Cards can start as drafts with no revision');
+select lives_ok($$insert into public.card_revisions (card_id, revision_number, front_text, back_text_en)
+  select card_id, 10, '学校', 'School' from content_fixtures limit 1$$,
+  'An English-only answer satisfies the revision constraint');
+delete from public.card_revisions where revision_number = 10;
+
+select lives_ok($$update public.profiles set locale = 'en'
+  where id = '12000000-0000-4000-8000-000000000001'$$, 'English is a supported profile locale');
+select throws_ok($$update public.profiles set locale = 'ja'
+  where id = '12000000-0000-4000-8000-000000000001'$$,
+  '23514', null, 'Japanese vocabulary is supported as content, not as a profile locale');
 select lives_ok($$insert into public.card_revisions (id, card_id, revision_number, front_text, back_text)
   select revision_id, card_id, 1, title, 'Answer' from content_fixtures$$, 'Draft cards accept their first revision');
 select lives_ok($$insert into public.card_revisions (id, card_id, revision_number, front_text, back_text)

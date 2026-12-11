@@ -26,7 +26,7 @@ select results_eq(
     default_reading_visibility::text, new_cards_per_session::int,
     review_cards_per_session::int, shuffle_cards, row_version from public.profiles',
   $$values ('14e3ae68-1161-420e-ad20-11a68db85c37'::uuid, 'Người học'::varchar,
-    'Asia/Ho_Chi_Minh'::varchar, 'vi'::varchar, 'japanese_to_vietnamese'::text,
+    'Asia/Ho_Chi_Minh'::varchar, 'vi'::varchar, 'japanese_to_meaning'::text,
     'on_tap'::text, 10, 30, false, 1::bigint)$$,
   'Only the caller profile is visible and has the expected defaults'
 );

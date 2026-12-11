@@ -24,6 +24,7 @@ IMAGES = {
 }
 FUNCTION = "functions/v1/admin-media"
 PUBLIC_FUNCTION = "functions/v1/public-media"
+STUDY_FUNCTION = "functions/v1/study-media"
 BUCKET = "official-media"
 MAX_BYTES = 5 * 1024 * 1024
 
@@ -36,6 +37,7 @@ def main():
     key, service = config["PUBLISHABLE_KEY"], config["SERVICE_ROLE_KEY"]
     users, assets = [], []
     deck = None
+    session = None
 
     def call(path, expected, token=None, *, method="GET", data=None, mime="application/json"):
         headers = {"apikey": service if token == service else key, "Content-Type": mime}
@@ -76,7 +78,7 @@ def main():
 
     try:
         admin_id, admin = account("admin")
-        _, learner = account("learner")
+        learner_id, learner = account("learner")
         samples = {mime: base64.b64decode(data) for mime, data in IMAGES.items()}
         png = samples["image/png"]
         upload(None, png, "image/png", 401)
@@ -146,10 +148,49 @@ def main():
             assert "no-store" in headers["Cache-Control"]
         call(public_image + hidden, 404)
 
+        session, item = uuid4(), uuid4()
+        pinned = detail["preview"][0]
+        sql(f"""
+            with membership as (
+                insert into public.user_decks (user_id, deck_id) values ('{learner_id}', '{deck}')
+                returning user_id, deck_id
+            ), study as (
+                insert into public.study_sessions
+                    (id, user_id, deck_id, mode, direction, reading_visibility, writer_device_id)
+                select '{session}', user_id, deck_id, 'free_practice', 'japanese_to_meaning', 'visible', gen_random_uuid()
+                from membership returning id, user_id, deck_id
+            )
+            insert into public.study_session_items
+                (id, session_id, user_id, deck_id, card_id, card_revision_id, learning_generation, position)
+            select '{item}', id, user_id, deck_id, '{UUID(pinned["id"])}', '{UUID(pinned["revision_id"])}', 1, 0
+            from study;
+        """)
+        study_image = f"{STUDY_FUNCTION}?item={item}&id="
+        call(study_image + front, 401)
+        call(study_image + front, 404, admin)
+        call(study_image + hidden, 404, learner)
+        headers, content = call(study_image + front, 200, learner)
+        assert content == samples["image/jpeg"] and headers["Cache-Control"] == "private, no-store"
+        saved = rpc("admin_list_cards", 200, admin, p_deck_id=str(deck))
+        call("rest/v1/rpc/admin_set_deck_status", 204, admin, method="POST", data={
+            "p_deck_id": str(deck), "p_status": "archived", "p_expected_version": saved["deck_version"],
+        })
+        call(public_image + front, 404)
+        assert rpc("get_official_study_item", 200, learner, p_item_id=str(item))["revision_id"] == pinned["revision_id"]
+        call(study_image + front, 200, learner)
+        call("rest/v1/rpc/admin_set_deck_status", 204, admin, method="POST", data={
+            "p_deck_id": str(deck), "p_status": "withdrawn", "p_expected_version": saved["deck_version"] + 1,
+            "p_reason": "Integration fixture",
+        })
+        assert rpc("get_official_study_item", 410, learner, p_item_id=str(item))["message"] == "deck_unavailable"
+        assert json.loads(call(study_image + front, 410, learner)[1])["code"] == "deck_unavailable"
+
         sql(f"update public.account_access set role = 'learner' where user_id = '{admin_id}'")
         call(f"{FUNCTION}?id={cover}", 403, admin)
         upload(admin, png, "image/png", 403)
     finally:
+        if session is not None:
+            sql(f"delete from public.study_sessions where id = '{session}'")
         if deck is not None:
             sql(f"with audit as (delete from public.admin_audit_logs where target_id = '{deck}' "
                 f"or changes->>'deck_id' = '{deck}') delete from public.decks where id = '{deck}'")
@@ -166,4 +207,4 @@ def main():
 
 if __name__ == "__main__":
     main()
-    print("Official media and public preview integration passed.")
+    print("Official media, public preview and study media integration passed.")

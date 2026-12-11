@@ -1,6 +1,26 @@
 import type vi from './vi.ts'
 
 export default {
+  lifecycle: {
+    deck: 'Deck status',
+    card: 'Card status',
+    cardAt: 'Status of card {position}',
+    cancel: 'Cancel',
+    reason: 'Emergency withdrawal reason (required, up to 500 characters)',
+    action: { archived: 'Archive', withdrawn: 'Emergency withdrawal', draft: 'Restore to draft' },
+    impact: {
+      deck: {
+        archived: 'The deck leaves Discover and can no longer be added. Learners with the deck in their library can continue studying.',
+        withdrawn: 'Learners lose access to the deck’s content and images, including in open sessions.',
+        draft: 'The deck returns to draft and requires approval before it goes public again. Each card keeps its own status.',
+      },
+      card: {
+        archived: 'The card leaves public preview and new study sessions. Its study history is preserved.',
+        withdrawn: 'Learners lose access to the card’s content and images, including in open sessions.',
+        draft: 'The card returns to draft and requires approval before it goes public again.',
+      },
+    },
+  },
   language: 'Language',
   skipToMain: 'Skip to main content',
   signIn: 'Sign in',
@@ -101,6 +121,8 @@ export default {
     incompleteTranslations: 'Some answers are available in only one language. Learners will see the available answer with its language label.',
     invalidPublication: 'Publication failed. Check that the deck and every card have the required content.',
     publishError: 'Could not publish the change. Try again.',
+    statusError: 'Could not change the status. Try again.',
+    statusChanged: 'Status updated.',
     deckPublished: 'Deck published.',
     cardPublished: 'Card revision published.',
     previewDraft: 'Preview both sides',

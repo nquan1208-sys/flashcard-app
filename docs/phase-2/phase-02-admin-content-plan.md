@@ -1,6 +1,6 @@
 # PH02 — Web admin quản lý nội dung
 
-**Trạng thái** — PH02.1 đến PH02.5 đã nghiệm thu local. PH02.6 chưa triển khai.
+**Trạng thái** — PH02.1 đến PH02.6 đã triển khai và kiểm thử local.
 
 Admin có thể tạo bộ flashcard chính thức, biên tập thẻ và ảnh, xem trước, rồi xuất bản qua web admin. Kết thúc PH02, PH03 có nội dung thật và hợp đồng đọc để xây luồng khám phá và học thử.
 
@@ -121,22 +121,39 @@ const detail = await supabase.rpc('get_public_deck', {
 })
 ```
 
-Chạy `rtk proxy supabase migration up --local` tại repository root. Giữ `rtk proxy supabase functions serve` chạy để phục vụ cả hai hàm ảnh. Luồng HTTP tái hiện bằng `rtk proxy python3 -B supabase/test_official_media.py`.
+Chạy `rtk proxy supabase migration up --local` tại repository root. Giữ `rtk proxy supabase functions serve` chạy để phục vụ các hàm ảnh. Luồng HTTP tái hiện bằng `rtk proxy python3 -B supabase/test_official_media.py`.
 
 ## PH02.6 — Lưu trữ, gỡ khẩn cấp và khôi phục
 
 - **Mockup và use case** — Menu trạng thái bộ/thẻ, hộp thoại xác nhận, lý do gỡ khẩn cấp và khôi phục về nháp (`AD06`, `BR07`, `BR15`, `BR19`).
-- [ ] Bộ lưu trữ rời đường công khai và không cho thêm mới. Backend vẫn cho người đang theo học tiếp tục theo chính sách. Thẻ lưu trữ riêng ngừng tham gia lượt học mới và giữ lịch sử.
-- [ ] Gỡ khẩn cấp bộ hoặc thẻ yêu cầu lý do và chặn cấp nội dung hoặc quyền đọc ảnh mới cho mọi người học, kể cả khi phiên đang mở đã pin revision. Nếu dùng URL ảnh ký sẵn, ghi rõ thời hạn URL đã cấp và yêu cầu xử lý cache khi bàn giao.
-- [ ] Khôi phục về nháp, giữ trạng thái riêng của từng thẻ và yêu cầu duyệt trước khi công khai lại. Ghi audit cho các thay đổi trạng thái.
-- [ ] **Đối chiếu schema khi triển khai** — Mockup cho lưu trữ cả thẻ nháp, trong khi schema hiện yêu cầu `current_revision_id` cho mọi thẻ ngoài `draft`. Chốt chuyển trạng thái hợp lệ trong PR này để thẻ chưa từng duyệt không bị đặt revision hiện hành chỉ nhằm lưu trữ. Với thao tác xóa thẻ nháp trong mockup, chỉ mở khi backend xác nhận không còn lượt học hoặc tham chiếu cần giữ.
-- [ ] **Nghiệm thu** — Dùng fixture membership và phiên học để xác nhận người đang theo học vẫn truy cập bộ lưu trữ theo chính sách (`AT19`), còn revision bị gỡ khẩn cấp bị từ chối dù đã pin (`AT20`).
-- [ ] **Nghiệm thu** — Khôi phục bộ không tự bật lại thẻ đã lưu trữ riêng. Tiến độ và lịch sử còn nguyên. PH03 dùng tín hiệu từ backend để bỏ qua thẻ hoặc dừng phiên có thông báo.
+- [x] Bộ lưu trữ rời đường công khai và ngừng nhận membership mới. Người có membership active tiếp tục học thẻ đủ điều kiện. Thẻ lưu trữ riêng rời lượt học mới và giữ lịch sử.
+- [x] Gỡ khẩn cấp bộ hoặc thẻ yêu cầu lý do và chặn nội dung cùng ảnh của mục đã pin. Mốc gỡ tiếp tục chặn phiên cũ sau khi xuất bản lại.
+- [x] Khôi phục về nháp, giữ trạng thái riêng của từng thẻ và yêu cầu duyệt trước khi công khai lại. Ghi audit trong cùng giao dịch với thay đổi trạng thái.
+- [x] Thẻ nháp có thể lưu trữ với `current_revision_id` rỗng. Xóa vĩnh viễn thẻ nháp được hoãn.
+- [x] Web admin gọi `admin_set_deck_status` với `p_deck_id`, `p_status`, `p_expected_version` và `p_reason`. `admin_set_card_status` nhận thêm `p_card_id`. Bắt buộc có lý do khi chuyển sang `withdrawn`. Nếu phiên bản cũ, RPC trả 409 để tải lại.
+- [x] **Nghiệm thu** — Fixture membership và phiên học bao phủ `AT19`, `AT20`, quyền sở hữu mục học, thế hệ học, thu hồi quyền, xung đột phiên bản và rollback audit. Khôi phục bộ giữ thẻ lưu trữ riêng, tiến độ, ghi chú và lịch sử.
+- [x] **Kết quả local** — Qua 8 test web, kiểm tra kiểu, build local, 327 kiểm tra pgTAP và Supabase advisors. Kiểm thử HTTP dùng phiên đăng nhập thật xác nhận ảnh đã pin đọc được sau khi lưu trữ bộ và trả 410 sau khi gỡ khẩn cấp.
+- [x] **Kết quả DOM** — Chrome headless ở 320 px kiểm tra đăng nhập, tạo bộ có ảnh, thêm thẻ, lật thẻ, xuất bản và thao tác trạng thái bằng bàn phím. Escape đóng hộp thoại và trả tiêu điểm về menu. Gỡ khẩn cấp yêu cầu lý do. Sau khi tải lại, thẻ lưu trữ riêng vẫn giữ trạng thái.
+
+### Hợp đồng vòng đời cho PH03
+
+Khi thêm hoặc kích hoạt lại membership, gọi `private.lock_official_deck_for_enrollment(p_deck_id)` trong cùng giao dịch ghi. Hàm chỉ chấp nhận bộ chính thức `published` và giữ khóa chia sẻ đến cuối giao dịch. Khi tạo phiên, chọn thẻ `active` của bộ `published` hoặc bộ từng xuất bản đã `archived` với membership active có trước lúc lưu trữ. Khóa bộ trước khi lấy danh sách thẻ, ghi thời điểm bắt đầu từ đồng hồ backend sau khi lấy khóa và lưu revision hiện hành vào item.
+
+Gọi `get_official_study_item({ p_item_id })` bằng publishable key và access token. Kết quả gồm `id` của item, `deck_id`, `card_id`, `kind`, `revision_id`, `front_asset_id`, `back_asset_id` và `content` có các trường song ngữ như preview. Dùng `GET /functions/v1/study-media?item=<item_id>&id=<asset_id>` với cùng header để tải ảnh của revision đã pin. Proxy trả `Cache-Control: private, no-store`.
+
+| Tín hiệu | Xử lý trong PH03 |
+|---|---|
+| 410, `card_unavailable` | Bỏ qua mục học, xóa nội dung và ảnh đang giữ cho mục đó, rồi thông báo. |
+| 410, `deck_unavailable` | Dừng phiên theo bộ, hoặc bỏ qua các mục thuộc bộ đó trong phiên trộn, rồi thông báo. |
+| 404 | Mục không còn khả dụng hoặc không thuộc phiên đang mở của người dùng. Tải lại trạng thái phiên. |
+| 401 / 403 | Xử lý hết phiên hoặc mất quyền truy cập. |
+
+RPC trả mã nghiệp vụ trong `message` của lỗi `PT410`. Proxy ảnh trả mã trong `code` của JSON. Kiểm tra lại quyền khi tiếp tục phiên hoặc yêu cầu nội dung đã ghim. Ảnh được gửi dưới dạng byte qua proxy. Thiết bị đã tải nội dung có thể vẫn giữ bản sao cho đến khi ứng dụng xử lý tín hiệu thu hồi.
 
 ## Nghiệm thu và bàn giao PH02
 
 - [x] Kiểm tra bộ chọn ngôn ngữ trên màn đăng nhập và thanh trên cùng, gồm đổi bằng bàn phím, trạng thái lỗi và lưu lựa chọn qua tải lại.
-- [ ] Web admin local đi qua luồng đăng nhập → tạo bộ → thêm và xếp thẻ → gắn ảnh → xem trước → xuất bản → lưu trữ, gỡ khẩn cấp và khôi phục về nháp.
-- [ ] Kiểm thử backend trên local/test với khách, learner, người đang theo học, admin active và tài khoản mất quyền. Kiểm tra RLS/grants, hợp đồng đọc/ghi, lịch sử revision, ảnh và audit. Dùng fixture học tập cho các điều kiện PH03 chưa có UI.
-- [ ] Ghi kết quả kiểm thử UI, kiểm tra kiểu và build từ `web/`, cùng kết quả kiểm thử DB từ repository root theo quy ước `rtk`.
+- [x] Web admin local đi qua luồng đăng nhập → tạo bộ → thêm và xếp thẻ → gắn ảnh → xem trước → xuất bản → lưu trữ, gỡ khẩn cấp và khôi phục về nháp.
+- [x] Kiểm thử backend trên local/test với khách, learner, người đang theo học, admin active và tài khoản mất quyền. Kiểm tra RLS/grants, hợp đồng đọc/ghi, lịch sử revision, ảnh và audit. Dùng fixture học tập cho các điều kiện PH03 chưa có UI.
+- [x] Ghi kết quả kiểm thử UI, kiểm tra kiểu và build từ `web/`, cùng kết quả kiểm thử DB từ repository root theo quy ước `rtk`.
 - [x] Bàn giao bộ mẫu đã xuất bản và cách gọi hợp đồng đọc để PH03 dùng được ngay.

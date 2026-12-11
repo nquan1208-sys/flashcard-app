@@ -7,14 +7,16 @@ import { ImageRequestError, uploadImage } from '../../lib/adminMedia.ts'
 import type { ImageChoice } from '../../lib/adminMedia.ts'
 import { supabase } from '../../lib/supabase.ts'
 import CardPreview from './CardPreview.vue'
+import ContentStatusMenu from './ContentStatusMenu.vue'
 import { cardFields, cardForm, fieldLimit, previewText, validateCard } from '../../utils/cardContent.ts'
 import type { Card, CardField, CardKind, CardList } from '../../utils/cardContent.ts'
+import type { DeckStatus } from '../../utils/deckContent.ts'
 
 const props = defineProps<{ deckId: string; disabled: boolean; metadataSaves: number }>()
 const emit = defineEmits<{
   authError: [status: number]
   deckVersion: [before: number, after: number]
-  deckPublished: []
+  deckStatus: [status: DeckStatus]
 }>()
 const { t, locale } = useI18n()
 const list = ref<CardList>()
@@ -60,7 +62,8 @@ function canEditCard(card: Card) {
 }
 
 function canApproveCard(card: Card) {
-  return list.value?.deck_status === 'published' && card.has_pending_revision && canEditCard(card)
+  return list.value?.deck_status === 'published' && canEditCard(card)
+    && (card.has_pending_revision || (card.status === 'draft' && card.has_current_revision))
 }
 
 function returnFocus() {
@@ -166,11 +169,13 @@ function closePreview() {
 }
 
 async function mutate(
-  action: 'admin_save_card' | 'admin_move_card' | 'admin_publish_deck' | 'admin_publish_card',
+  action: 'admin_save_card' | 'admin_move_card' | 'admin_publish_deck' | 'admin_publish_card'
+    | 'admin_set_deck_status' | 'admin_set_card_status',
   args: Record<string, unknown> | (() => Promise<Record<string, unknown>>),
   deckVersion?: number,
 ) {
   const publishing = action === 'admin_publish_deck' || action === 'admin_publish_card'
+  const changingStatus = action === 'admin_set_deck_status' || action === 'admin_set_card_status'
   saving.value = true
   try {
     const payload = typeof args === 'function' ? await args() : args
@@ -188,7 +193,7 @@ async function mutate(
         errorField.value = field
         error.value = result.error.message
       } else {
-        error.value = result.status === 404 ? 'missing' : publishing
+        error.value = result.status === 404 ? 'missing' : changingStatus ? 'statusError' : publishing
           ? (result.status === 400 ? 'invalidPublication' : 'publishError')
           : (result.status === 400 ? 'invalid' : 'saveError')
       }
@@ -198,9 +203,13 @@ async function mutate(
         editor.value = undefined
         notice.value = 'saved'
       } else if (publishing) {
-        if (action === 'admin_publish_deck') emit('deckPublished')
+        if (action === 'admin_publish_deck') emit('deckStatus', 'published')
         notice.value = action === 'admin_publish_deck' ? 'deckPublished' : 'cardPublished'
         closePreview()
+      } else if (changingStatus) {
+        if (action === 'admin_set_deck_status') emit('deckStatus', payload.p_status as DeckStatus)
+        notice.value = 'statusChanged'
+        if (savedPreview.value) closePreview()
       } else {
         notice.value = 'moved'
       }
@@ -211,13 +220,25 @@ async function mutate(
     if (failure instanceof ImageRequestError) {
       if (!handleAuth(failure.status)) imageError.value = failure.code
     } else {
-      error.value = publishing ? 'publishError' : 'saveError'
+      error.value = changingStatus ? 'statusError' : publishing ? 'publishError' : 'saveError'
     }
   } finally {
     if (mounted) {
       saving.value = false
       if (action === 'admin_save_card' && !editor.value) returnFocus()
     }
+  }
+}
+
+function changeStatus(status: 'archived' | 'withdrawn' | 'draft', reason: string | null, card?: Card) {
+  if (!list.value || busy.value || conflict.value || editor.value) return
+  clearFeedback()
+  const args = { p_status: status, p_reason: reason }
+  if (card) {
+    void mutate('admin_set_card_status', { ...args, p_card_id: card.id, p_expected_version: card.row_version })
+  } else {
+    const version = list.value.deck_version
+    void mutate('admin_set_deck_status', { ...args, p_expected_version: version }, version)
   }
 }
 
@@ -274,6 +295,8 @@ function publish() {
     <div class="actions">
       <h2 id="cards-heading" ref="heading" tabindex="-1">{{ t('cards.title') }}</h2>
       <div class="actions" v-if="list && !loadError">
+        <ContentStatusMenu kind="deck" :status="list.deck_status" :disabled="busy || conflict || !!editor"
+          @confirm="changeStatus" />
         <UButton type="button" variant="outline" :disabled="busy || !!editor" @click="openPreview($event)">
           {{ t(list.deck_status === 'draft' ? 'cards.reviewDeck' : 'cards.previewDeck') }}
         </UButton>
@@ -369,6 +392,8 @@ function publish() {
             <small>{{ t('cards.' + card.kind) }} · {{ t(card.status === 'active' ? 'cards.active' : 'content.statuses.' + card.status) }}</small>
           </div>
           <div class="actions">
+            <ContentStatusMenu v-if="editableDeck" kind="card" :status="card.status" :position="index + 1"
+              :disabled="busy || conflict || !!editor" @confirm="(status, reason) => changeStatus(status, reason, card)" />
             <UButton type="button" variant="outline"
               :aria-label="t(canApproveCard(card) ? 'cards.reviewCardAt' : 'cards.previewAt', { position: index + 1 })"
               :disabled="busy || !!editor" @click="openPreview($event, card.id)">

@@ -1,4 +1,24 @@
 export default {
+  lifecycle: {
+    deck: 'Trạng thái bộ',
+    card: 'Trạng thái thẻ',
+    cardAt: 'Trạng thái thẻ số {position}',
+    cancel: 'Hủy',
+    reason: 'Lý do gỡ khẩn cấp (bắt buộc, tối đa 500 ký tự)',
+    action: { archived: 'Lưu trữ', withdrawn: 'Gỡ khẩn cấp', draft: 'Khôi phục về nháp' },
+    impact: {
+      deck: {
+        archived: 'Bộ rời Khám phá và không thể thêm vào thư viện. Người đang theo học bộ có thể tiếp tục.',
+        withdrawn: 'Người học sẽ mất quyền đọc nội dung và ảnh của cả bộ, kể cả trong phiên đang mở.',
+        draft: 'Bộ trở về nháp và cần duyệt trước khi công khai lại. Các thẻ giữ trạng thái riêng.',
+      },
+      card: {
+        archived: 'Thẻ sẽ rời bản xem trước công khai và lượt học mới. Lịch sử học vẫn được giữ.',
+        withdrawn: 'Người học sẽ mất quyền đọc nội dung và ảnh của thẻ, kể cả trong phiên đang mở.',
+        draft: 'Thẻ trở về nháp và cần duyệt trước khi công khai lại.',
+      },
+    },
+  },
   language: 'Ngôn ngữ giao diện',
   skipToMain: 'Đến nội dung chính',
   signIn: 'Đăng nhập',
@@ -99,6 +119,8 @@ export default {
     incompleteTranslations: 'Có đáp án chỉ có một bản nghĩa. Người học sẽ thấy bản hiện có kèm nhãn ngôn ngữ.',
     invalidPublication: 'Không thể xuất bản. Kiểm tra nội dung bắt buộc của bộ và từng thẻ.',
     publishError: 'Không thể xuất bản thay đổi. Vui lòng thử lại.',
+    statusError: 'Không thể đổi trạng thái. Vui lòng thử lại.',
+    statusChanged: 'Đã cập nhật trạng thái.',
     deckPublished: 'Đã xuất bản bộ thẻ.',
     cardPublished: 'Đã xuất bản bản sửa của thẻ.',
     previewDraft: 'Xem trước hai mặt',

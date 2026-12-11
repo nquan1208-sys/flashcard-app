@@ -420,3 +420,6 @@ verify_jwt = false
 
 [functions.public-media]
 verify_jwt = false
+
+[functions.study-media]
+verify_jwt = false

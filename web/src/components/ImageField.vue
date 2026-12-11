@@ -31,10 +31,11 @@ function remove() {
 </script>
 
 <template>
-  <div class="grid gap-2">
-    <label class="grid gap-1">
+  <div class="grid grid-cols-1 gap-2">
+    <label class="grid grid-cols-1 gap-1">
       {{ label }}
-      <input type="file" accept="image/jpeg,image/png,image/webp" :aria-describedby="hint" @change="select">
+      <input type="file" class="w-full min-w-0" accept="image/jpeg,image/png,image/webp"
+        :aria-describedby="hint" @change="select">
     </label>
     <small :id="hint">{{ t('media.hint') }}</small>
     <p v-if="error" role="alert">{{ t('media.' + error) }}</p>

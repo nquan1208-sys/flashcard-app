@@ -6,15 +6,17 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <main id="main" class="overview" tabindex="-1">
+  <div class="overview">
     <section class="hero">
       <div>
         <h1>{{ t('overviewTitle') }}</h1>
         <p>{{ t('overviewDescription') }}</p>
+        <UButton to="#decks/new" class="mt-4">{{ t('content.create') }}</UButton>
       </div>
       <FlashcardArt />
     </section>
-  </main>
+    <slot />
+  </div>
 </template>
 
 <style scoped src="./overview.css"></style>

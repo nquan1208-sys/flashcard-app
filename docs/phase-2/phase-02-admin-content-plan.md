@@ -1,6 +1,6 @@
 # PH02 — Web admin quản lý nội dung
 
-**Trạng thái** — PH02.1 và PH02.1.2 đã nghiệm thu local. PH02.2–PH02.6 chưa triển khai.
+**Trạng thái** — PH02.1, PH02.1.2 và PH02.2 đã nghiệm thu local. PH02.3–PH02.6 chưa triển khai.
 
 Admin có thể tạo bộ flashcard chính thức, biên tập thẻ và ảnh, xem trước, rồi xuất bản qua web admin. Kết thúc PH02, PH03 có nội dung thật và hợp đồng đọc để xây luồng khám phá và học thử.
 
@@ -47,10 +47,12 @@ Mỗi PR bàn giao giao diện, hợp đồng backend và kiểm thử của ch�
 ## PH02.2 — Tổng quan và quản lý bộ thẻ
 
 - **Mockup và use case** — Tổng quan nội dung, bộ vừa cập nhật, danh sách có tìm kiếm và lọc, form tạo/sửa thông tin bộ (`AD01`, `AD02`).
-- [ ] Hiển thị số bộ chính thức, bộ nháp, bộ đã xuất bản, tổng số thẻ và các bộ vừa cập nhật từ dữ liệu thật. Danh sách hỗ trợ tìm theo tên hoặc chủ đề, lọc trạng thái, cấp độ và chủ đề.
-- [ ] Tạo bộ `official` ở trạng thái `draft`. Sửa tên và mô tả Anh/Việt, cấp độ và tối đa một chủ đề từ danh mục active. Giữ ID bộ, đối chiếu `row_version` để phát hiện chỉnh sửa đồng thời và báo cách tải lại dữ liệu. Phần ảnh bìa được nối ở PH02.4.
-- [ ] **Nghiệm thu** — Tạo hoặc sửa bộ rồi tải lại vẫn thấy dữ liệu. Tổng quan và danh sách phản ánh thay đổi. Bộ chính thức không thể chuyển thành bộ cá nhân.
-- [ ] **Nghiệm thu** — Khi hai admin cùng sửa, yêu cầu mang phiên bản cũ bị từ chối và dữ liệu đã lưu được giữ. Bộ nháp và bộ cá nhân không xuất hiện ở đường đọc công khai.
+- [x] Hiển thị số bộ chính thức, bộ nháp, bộ đã xuất bản, tổng số thẻ và các bộ vừa cập nhật từ dữ liệu thật. Danh sách hỗ trợ tìm theo tên hoặc chủ đề, lọc trạng thái, cấp độ và chủ đề.
+- [x] Tạo bộ `official` ở trạng thái `draft`. Sửa tên và mô tả Anh/Việt, cấp độ và tối đa một chủ đề từ danh mục active. Giữ ID bộ, đối chiếu `row_version` để phát hiện chỉnh sửa đồng thời và báo cách tải lại dữ liệu. Phần ảnh bìa được nối ở PH02.4.
+- [x] **Nghiệm thu** — Tạo hoặc sửa bộ rồi tải lại vẫn thấy dữ liệu. Tổng quan và danh sách phản ánh thay đổi. Bộ chính thức không thể chuyển thành bộ cá nhân.
+- [x] **Nghiệm thu** — Khi hai admin cùng sửa, yêu cầu mang phiên bản cũ bị từ chối và dữ liệu đã lưu được giữ. Bộ nháp và bộ cá nhân không xuất hiện ở đường đọc công khai.
+- [x] Chạy local qua 5 test web, typecheck, build và 168 kiểm tra pgTAP. Chrome headless kiểm tra mở đường dẫn trực tiếp, tạo rồi tải lại, giữ dữ liệu khi đổi ngôn ngữ, lọc, cập nhật tổng quan, xử lý xung đột giữa hai admin và thoát khi bị thu hồi quyền.
+- Lưu thông tin bộ đã xuất bản có hiệu lực ngay trên đường đọc hiện có, giữ nguyên ID và trạng thái, đồng thời tăng `row_version`.
 
 ## PH02.3 — Biên tập thẻ và xem trước
 

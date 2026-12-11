@@ -26,6 +26,12 @@ insert into public.decks (owner_id, kind, status, title, title_en, level_id, top
 select '22000000-0000-4000-8000-000000000001', 'official', 'draft', 'Bộ kiểm thử',
   'PH022 English ' || n, '22000000-0000-4000-8000-000000000011', '22000000-0000-4000-8000-000000000013'
 from generate_series(1, 26) n;
+insert into public.media_assets (id, scope, bucket_id, object_path, mime_type, size_bytes, status)
+values ('22000000-0000-4000-8000-000000000031', 'official', 'official-media',
+  'ph022-cover.png', 'image/png', 100, 'ready');
+update public.decks set cover_asset_id = '22000000-0000-4000-8000-000000000031', updated_at = 'infinity'
+where id = '22000000-0000-4000-8000-000000000021';
+update public.decks set updated_at = 'infinity' where title_en = 'PH022 English 26';
 insert into public.cards (deck_id) values
   ('22000000-0000-4000-8000-000000000021'), ('22000000-0000-4000-8000-000000000022');
 
@@ -47,6 +53,14 @@ select is((public.admin_deck_overview()->>'official_count')::bigint,
 select is((public.admin_deck_overview()->>'card_count')::bigint,
   current_setting('test.cards_before')::bigint + 1, 'Overview excludes personal cards');
 select is(jsonb_array_length(public.admin_deck_overview()->'recent'), 4, 'Overview limits recent decks');
+select is(jsonb_path_query_first(public.admin_deck_overview(), '$.recent[*] ? (@.title == "PH022 published").cover_asset_id'),
+  '"22000000-0000-4000-8000-000000000031"'::jsonb, 'Recent decks include the cover asset ID');
+select is(jsonb_path_query_first(public.admin_deck_overview(), '$.recent[*] ? (@.title_en == "PH022 English 26").cover_asset_id'),
+  'null'::jsonb, 'Recent decks include a null cover field for decks without one');
+select is(public.admin_list_decks('PH022 published', null, null, null, 1)->'rows'->0->'cover_asset_id',
+  '"22000000-0000-4000-8000-000000000031"'::jsonb, 'Filtered decks include the cover asset ID');
+select is(public.admin_list_decks('PH022 English 26', null, null, null, 1)->'rows'->0->'cover_asset_id',
+  'null'::jsonb, 'Filtered decks include a null cover field for decks without one');
 select is((public.admin_list_decks('ph022 english', null, null, null, 1)->>'total')::integer, 26,
   'Search matches English titles and returns total across pages');
 select is(jsonb_array_length(public.admin_list_decks('ph022 topic', 'draft',

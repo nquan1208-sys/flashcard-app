@@ -36,8 +36,8 @@ function submit() {
       <p>{{ t('loginIntro') }}</p>
       <p v-if="page === 'loading'" class="login-feedback" role="status">{{ t('checkSession') }}</p>
       <div v-else-if="page === 'retry'" class="login-feedback">
-        <UAlert color="error" variant="soft" :description="message" role="alert" />
-        <UButton class="primary-button" block @click="emit('retry')">{{ t('retry') }}</UButton>
+        <p class="form-error" role="alert">{{ message }}</p>
+        <UButton class="button-primary" block @click="emit('retry')">{{ t('retry') }}</UButton>
         <UButton color="neutral" variant="ghost" block @click="emit('signOut')">{{ t('signOut') }}</UButton>
       </div>
       <UForm v-else :state="form" class="login-feedback" @submit="submit">
@@ -47,8 +47,8 @@ function submit() {
         <UFormField :label="t('password')" name="password" required>
           <UInput v-model="form.password" name="password" type="password" autocomplete="current-password" required class="w-full" size="lg" />
         </UFormField>
-        <UAlert v-if="message" color="error" variant="soft" :description="message" role="alert" />
-        <UButton type="submit" :loading="busy" :disabled="busy" class="primary-button" block>{{ t('signIn') }}</UButton>
+        <p v-if="message" class="form-error" role="alert">{{ message }}</p>
+        <UButton type="submit" :loading="busy" :disabled="busy" class="button-primary" block>{{ t('signIn') }}</UButton>
       </UForm>
     </section>
     <section class="login-side">

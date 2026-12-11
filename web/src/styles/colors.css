@@ -12,4 +12,7 @@
   --accent: #79d39d;
   --mint: #dff6ea;
   --brown: #71340e;
+  --neutral: var(--page-background);
+  --danger: #982e28;
+  --danger-surface: #fbe8e5;
 }

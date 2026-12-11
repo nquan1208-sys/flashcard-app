@@ -15,7 +15,7 @@ export type Deck = {
   [Key in keyof DeckForm]: DeckForm[Key] | null
 } & { id: string; cover_asset_id: string | null; status: DeckStatus; row_version: number }
 
-export type DeckSummary = Pick<Deck, 'id' | 'status' | 'title_en'> & {
+export type DeckSummary = Pick<Deck, 'id' | 'status' | 'title_en' | 'cover_asset_id'> & {
   title: string
   updated_at: string
   card_count: number

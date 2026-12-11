@@ -24,7 +24,7 @@ defineExpose({ resetFace })
 
 <template>
   <div class="preview">
-    <div class="face" aria-live="polite">
+    <div class="face" :class="{ back: flipped }" aria-live="polite">
       <p>{{ t(flipped ? 'cards.back' : 'cards.front_text') }}</p>
       <template v-if="flipped">
         <p v-if="answer.text" class="face-text">

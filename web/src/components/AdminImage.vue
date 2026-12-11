@@ -44,9 +44,11 @@ watch([() => props.source, retry], async ([source], _, onCleanup) => {
 
 <template>
   <img v-if="src && !failed" :src="src" :alt="label" class="max-h-48 max-w-full object-contain" @error="failed = true">
-  <p v-else-if="loading" role="status">{{ t('media.loading') }}</p>
-  <div v-else-if="failed">
-    <p role="alert">{{ t('media.loadError') }}</p>
-    <UButton v-if="typeof source === 'string'" type="button" variant="ghost" @click="retry++">{{ t('retry') }}</UButton>
-  </div>
+  <slot v-else name="fallback">
+    <p v-if="loading" role="status">{{ t('media.loading') }}</p>
+    <div v-else-if="failed">
+      <p role="alert">{{ t('media.loadError') }}</p>
+      <UButton v-if="typeof source === 'string'" type="button" variant="ghost" @click="retry++">{{ t('retry') }}</UButton>
+    </div>
+  </slot>
 </template>

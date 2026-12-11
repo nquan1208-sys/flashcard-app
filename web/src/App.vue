@@ -39,8 +39,15 @@ function syncRoute() {
   }
 }
 
-watch([page, route], async ([current], [previous]) => {
+function dismissDirectCreate() {
+  history.replaceState(null, '', '#decks')
+  syncRoute()
+}
+
+watch([page, route], async ([current, currentRoute], [previous, previousRoute]) => {
   if (current === 'admin') syncRoute()
+  if (current === 'admin' && (currentRoute === '#decks/new'
+    || (previousRoute === '#decks/new' && currentRoute === '#decks'))) return
   if (previous === 'admin' || current === 'admin') {
     await nextTick()
     focusMain()
@@ -77,10 +84,10 @@ onUnmounted(() => window.removeEventListener('hashchange', syncRoute))
       </aside>
       <div class="workspace">
         <header class="topbar">
-          <div>{{ t('admin') }} <span aria-hidden="true">/</span> <strong>{{ t(section) }}</strong></div>
+          <div class="crumb">{{ t('admin') }} <span aria-hidden="true">/</span> <strong>{{ t(section) }}</strong></div>
           <LanguagePicker />
         </header>
-        <AdminContent :route="route" @auth-error="signOut" />
+        <AdminContent :route="route" @auth-error="signOut" @dismiss-direct-create="dismissDirectCreate" />
       </div>
     </div>
 

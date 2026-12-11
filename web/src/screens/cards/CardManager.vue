@@ -17,6 +17,7 @@ const emit = defineEmits<{
   authError: [status: number]
   deckVersion: [before: number, after: number]
   deckStatus: [status: DeckStatus]
+  focusFallback: []
 }>()
 const { t, locale } = useI18n()
 const list = ref<CardList>()
@@ -35,27 +36,32 @@ const kind = ref<CardKind>('vocabulary')
 const fields = ref(cardForm())
 const draftPreview = ref(false)
 const savedPreview = ref<string>()
+const reviewing = ref(false)
 const previewRows = ref<Card[]>([])
 const previewIndex = ref(0)
 const previewDeckVersion = ref<number>()
 const previewCover = ref<string | null>()
 const savedFace = ref<InstanceType<typeof CardPreview>>()
-const editorHeading = ref<HTMLElement>()
-const previewHeading = ref<HTMLElement>()
 const heading = ref<HTMLElement>()
 let mounted = true
 let opener: HTMLElement | null
+let deckPreview = false
 
 const editableDeck = computed(() => list.value?.deck_status === 'draft' || list.value?.deck_status === 'published')
 const editableRows = computed(() => list.value?.rows.filter(canEditCard) ?? [])
+const latestEditableCard = computed(() => editableDeck.value
+  ? editableRows.value.find(card => card.id === editor.value?.card?.id) : undefined)
 const busy = computed(() => loading.value || saving.value || props.disabled)
 const frontImage = computed(() => frontChoice.value === undefined ? editor.value?.card?.front_asset_id : frontChoice.value)
 const backImage = computed(() => backChoice.value === undefined ? editor.value?.card?.back_asset_id : backChoice.value)
 const previewCard = computed(() => previewRows.value[previewIndex.value])
-const publishingDeck = computed(() => savedPreview.value === 'deck' && list.value?.deck_status === 'draft')
-const publishingCard = computed(() => savedPreview.value !== 'deck' && previewCard.value && canApproveCard(previewCard.value))
+const publishingDeck = computed(() => reviewing.value && savedPreview.value === 'deck' && list.value?.deck_status === 'draft')
+const publishingCard = computed(() => reviewing.value && savedPreview.value !== 'deck' && previewCard.value && canApproveCard(previewCard.value))
 const incompleteTranslations = computed(() => previewRows.value.some(({ content }) =>
   !!content.back_text?.trim() !== !!content.back_text_en?.trim()))
+const errorMessage = computed(() => error.value ? t('cards.' + error.value, errorField.value ? { limit: fieldLimit(errorField.value) } : {}) : '')
+const statusBlocked = computed(() => busy.value || loadError.value || conflict.value || !!editor.value)
+const statusError = computed(() => errorMessage.value || t('cards.statusError'))
 
 function canEditCard(card: Card) {
   return card.status === 'draft' || card.status === 'active'
@@ -66,9 +72,15 @@ function canApproveCard(card: Card) {
     && (card.has_pending_revision || (card.status === 'draft' && card.has_current_revision))
 }
 
-function returnFocus() {
-  const target = opener?.isConnected ? opener : heading.value
-  void nextTick(() => target?.focus())
+function returnFocus(event: Event) {
+  event.preventDefault()
+  if (editor.value || savedPreview.value) return
+  const origin = opener
+  void nextTick(() => {
+    if (origin?.isConnected && !origin.matches(':disabled')) origin.focus()
+    else if (deckPreview) emit('focusFallback')
+    else heading.value?.focus()
+  })
 }
 
 function clearFeedback() {
@@ -92,6 +104,7 @@ async function load() {
     if (!mounted || handleAuth(result.status)) return false
     if (result.error) throw result.error
     list.value = result.data as CardList
+    emit('deckStatus', list.value.deck_status)
     return true
   } catch {
     if (mounted) loadError.value = true
@@ -110,9 +123,9 @@ watch(() => props.metadataSaves, () => {
 async function reload() {
   if (busy.value) return
   if (!await load() || !list.value) return
-  if (savedPreview.value) closePreview()
   conflict.value = false
   clearFeedback()
+  if (savedPreview.value) setPreview(savedPreview.value, previewCard.value?.id)
   if (!editor.value) return
   const card = editor.value.card
   if (!card) {
@@ -125,47 +138,62 @@ async function reload() {
 function openEditor(event: Event, card?: Card) {
   if (!list.value || busy.value) return
   opener = event.currentTarget as HTMLElement
+  deckPreview = false
+  setEditor(list.value.deck_version, card)
+}
+
+function setEditor(deckVersion: number, card?: Card) {
   savedPreview.value = undefined
-  editor.value = { card, version: card?.row_version ?? list.value.deck_version }
+  editor.value = { card, version: card?.row_version ?? deckVersion }
   kind.value = card?.kind ?? 'vocabulary'
   fields.value = cardForm(card?.content)
   frontChoice.value = undefined
   backChoice.value = undefined
   draftPreview.value = false
   clearFeedback()
-  void nextTick(() => editorHeading.value?.focus())
+}
+
+function openLatestCard() {
+  if (list.value && latestEditableCard.value) setEditor(list.value.deck_version, latestEditableCard.value)
 }
 
 function closeEditor() {
+  if (saving.value) return
   editor.value = undefined
-  clearFeedback()
-  returnFocus()
+  if (!conflict.value) clearFeedback()
 }
 
-async function openPreview(event: Event, cardId?: string) {
-  if (busy.value) return
-  opener = event.currentTarget as HTMLElement
-  if (!await load() || !mounted || !list.value) return
-  clearFeedback()
-  previewRows.value = cardId
-    ? list.value.rows.filter(card => card.id === cardId)
-    : list.value.rows.filter(canEditCard)
-  previewIndex.value = 0
+function setPreview(target: string, selectedId?: string) {
+  if (!list.value) return
+  previewRows.value = target === 'deck'
+    ? list.value.rows.filter(canEditCard)
+    : list.value.rows.filter(card => card.id === target)
+  previewIndex.value = Math.max(0, previewRows.value.findIndex(card => card.id === selectedId))
   previewDeckVersion.value = list.value.deck_version
   previewCover.value = list.value.cover_asset_id
-  savedPreview.value = cardId ?? 'deck'
   savedFace.value?.resetFace()
-  void nextTick(() => previewHeading.value?.focus())
 }
 
-function changePreview(step: number) {
-  previewIndex.value += step
+async function openPreview(event: Event, cardId?: string, review = false) {
+  if (busy.value) return
+  opener = event.currentTarget as HTMLElement
+  deckPreview = !cardId
+  if (!await load() || !mounted || !list.value) return
+  if (!conflict.value) clearFeedback()
+  reviewing.value = review
+  setPreview(cardId ?? 'deck')
+  savedPreview.value = cardId ?? 'deck'
+}
+
+function changePreview(index: number) {
+  previewIndex.value = index
   savedFace.value?.resetFace()
 }
 
 function closePreview() {
+  if (saving.value) return
   savedPreview.value = undefined
-  returnFocus()
+  if (!conflict.value) clearFeedback()
 }
 
 async function mutate(
@@ -200,20 +228,20 @@ async function mutate(
     } else {
       if (deckVersion !== undefined) emit('deckVersion', deckVersion, deckVersion + 1)
       if (action === 'admin_save_card') {
-        editor.value = undefined
         notice.value = 'saved'
       } else if (publishing) {
         if (action === 'admin_publish_deck') emit('deckStatus', 'published')
         notice.value = action === 'admin_publish_deck' ? 'deckPublished' : 'cardPublished'
-        closePreview()
       } else if (changingStatus) {
         if (action === 'admin_set_deck_status') emit('deckStatus', payload.p_status as DeckStatus)
         notice.value = 'statusChanged'
-        if (savedPreview.value) closePreview()
       } else {
         notice.value = 'moved'
       }
       await load()
+      if (action === 'admin_save_card') editor.value = undefined
+      if (publishing) savedPreview.value = undefined
+      return true
     }
   } catch (failure) {
     if (!mounted) return
@@ -223,22 +251,20 @@ async function mutate(
       error.value = changingStatus ? 'statusError' : publishing ? 'publishError' : 'saveError'
     }
   } finally {
-    if (mounted) {
-      saving.value = false
-      if (action === 'admin_save_card' && !editor.value) returnFocus()
-    }
+    if (mounted) saving.value = false
   }
+  return false
 }
 
-function changeStatus(status: 'archived' | 'withdrawn' | 'draft', reason: string | null, card?: Card) {
-  if (!list.value || busy.value || conflict.value || editor.value) return
+async function changeStatus(status: 'archived' | 'withdrawn' | 'draft', reason: string | null, card?: Card) {
+  if (!list.value || statusBlocked.value) return false
   clearFeedback()
   const args = { p_status: status, p_reason: reason }
   if (card) {
-    void mutate('admin_set_card_status', { ...args, p_card_id: card.id, p_expected_version: card.row_version })
+    return !!await mutate('admin_set_card_status', { ...args, p_card_id: card.id, p_expected_version: card.row_version })
   } else {
     const version = list.value.deck_version
-    void mutate('admin_set_deck_status', { ...args, p_expected_version: version }, version)
+    return !!await mutate('admin_set_deck_status', { ...args, p_expected_version: version }, version)
   }
 }
 
@@ -291,130 +317,186 @@ function publish() {
 </script>
 
 <template>
+  <slot name="summary" :busy="busy" :status-blocked="statusBlocked" :status-error="statusError"
+    :open-preview="openPreview" :change-status="changeStatus" />
   <section class="card-panel" aria-labelledby="cards-heading">
-    <div class="actions">
+    <div class="panel-head actions">
       <h2 id="cards-heading" ref="heading" tabindex="-1">{{ t('cards.title') }}</h2>
-      <div class="actions" v-if="list && !loadError">
-        <ContentStatusMenu kind="deck" :status="list.deck_status" :disabled="busy || conflict || !!editor"
-          @confirm="changeStatus" />
-        <UButton type="button" variant="outline" :disabled="busy || !!editor" @click="openPreview($event)">
-          {{ t(list.deck_status === 'draft' ? 'cards.reviewDeck' : 'cards.previewDeck') }}
-        </UButton>
-        <UButton v-if="editableDeck" type="button" :disabled="busy || conflict || !!editor" @click="openEditor($event)">
-          {{ t('cards.add') }}
-        </UButton>
-      </div>
+      <UButton v-if="editableDeck && !loadError" type="button" class="button-primary"
+        :disabled="statusBlocked" @click="openEditor($event)">
+        <span aria-hidden="true">＋</span>{{ t('cards.add') }}
+      </UButton>
     </div>
 
-    <p v-if="loading" role="status">{{ t('content.loading') }}</p>
-    <p v-if="loadError" role="alert">{{ t('cards.loadError') }}</p>
-    <p v-if="error" role="alert" id="card-error">
-      {{ t('cards.' + error, errorField ? { limit: fieldLimit(errorField) } : {}) }}
-    </p>
-    <p v-if="notice" role="status">{{ t('cards.' + notice) }}</p>
-    <UButton v-if="loadError || conflict" type="button" variant="outline" :disabled="busy" @click="reload">
-      {{ t(loadError ? 'retry' : 'content.reload') }}
-    </UButton>
-
-    <form v-if="editor" class="section" @submit.prevent="save">
-      <h3 ref="editorHeading" tabindex="-1">{{ t(editor.card ? 'cards.edit' : 'cards.add') }}</h3>
-      <fieldset class="fields" :disabled="busy">
-        <label>{{ t('cards.kind') }}
-          <select v-model="kind" :disabled="editor.card?.has_current_revision">
-            <option value="vocabulary">{{ t('cards.vocabulary') }}</option>
-            <option value="general">{{ t('cards.general') }}</option>
-          </select>
-        </label>
-        <label v-for="field in cardFields" :key="field">
-          {{ t('cards.' + field) }}
-          <textarea v-model="fields[field]" :rows="fieldLimit(field) === 500 ? 2 : 3"
-            :lang="field.endsWith('_en') ? 'en' : ['back_text', 'example_translation', 'content_note'].includes(field) ? 'vi' : field !== 'front_text' || kind === 'vocabulary' ? 'ja' : undefined"
-            :aria-invalid="errorField === field || undefined" :aria-describedby="errorField === field ? 'card-error' : undefined" />
-        </label>
-        <ImageField v-model="frontChoice" :saved="editor.card?.front_asset_id" :label="t('media.front')" @auth-error="handleAuth" />
-        <ImageField v-model="backChoice" :saved="editor.card?.back_asset_id" :label="t('media.back')" @auth-error="handleAuth" />
-      </fieldset>
-      <p v-if="imageError" role="alert">{{ t('media.' + imageError) }}</p>
-      <div class="actions">
-        <UButton type="submit" :loading="saving" :disabled="busy || conflict || loadError || !editableDeck || error === 'editorConflict'">
-          {{ t('cards.saveDraft') }}
-        </UButton>
-        <UButton type="button" variant="outline" :aria-expanded="draftPreview" aria-controls="draft-card-preview"
-          @click="draftPreview = !draftPreview">{{ t(draftPreview ? 'cards.hidePreview' : 'cards.previewDraft') }}</UButton>
-        <UButton type="button" variant="ghost" :disabled="saving" @click="closeEditor">{{ t('cards.closeEditor') }}</UButton>
-      </div>
-      <div v-show="draftPreview" id="draft-card-preview">
-        <CardPreview v-if="draftPreview" :content="fields" :kind="kind"
-          :front-image="frontImage" :back-image="backImage" @auth-error="handleAuth" />
-      </div>
-    </form>
-
-    <section v-if="savedPreview && !loadError" class="section">
-      <div class="actions">
-        <h3 ref="previewHeading" tabindex="-1">{{ t(savedPreview === 'deck' ? 'cards.previewDeck' : 'cards.previewCard') }}</h3>
-        <UButton type="button" variant="ghost" :disabled="saving" @click="closePreview">{{ t('cards.closePreview') }}</UButton>
-      </div>
-      <p v-if="publishingDeck && previewRows.length">{{ t('cards.publishSet', { count: previewRows.length }) }}</p>
-      <p v-if="publishingCard">{{ t('cards.publishRevision') }}</p>
-      <p v-if="(publishingDeck || publishingCard) && incompleteTranslations">{{ t('cards.incompleteTranslations') }}</p>
-      <AdminImage v-if="publishingDeck && previewCover" :source="previewCover" :label="t('media.cover')" @auth-error="handleAuth" />
-      <p v-if="!previewCard">{{ t('cards.emptyPreview') }}</p>
-      <template v-else>
-        <CardPreview ref="savedFace" :content="previewCard.content" :kind="previewCard.kind"
-          :front-image="previewCard.front_asset_id" :back-image="previewCard.back_asset_id" @auth-error="handleAuth" />
-        <div v-if="savedPreview === 'deck'" class="actions">
-          <UButton type="button" variant="outline" :disabled="previewIndex === 0" @click="changePreview(-1)">
-            {{ t('cards.previousCard') }}
-          </UButton>
-          <p role="status">{{ t('cards.position', { position: previewIndex + 1, count: previewRows.length }) }}</p>
-          <UButton type="button" variant="outline" :disabled="previewIndex + 1 === previewRows.length" @click="changePreview(1)">
-            {{ t('cards.nextCard') }}
-          </UButton>
-        </div>
-      </template>
-      <p v-if="imageError" role="alert">{{ t('media.' + imageError) }}</p>
-      <UButton v-if="(publishingDeck || publishingCard) && previewCard" type="button"
-        :loading="saving" :disabled="busy || conflict" @click="publish">
-        {{ t(publishingDeck ? 'cards.publishDeck' : 'cards.publishCard') }}
+    <div v-if="loading || loadError || error || notice || conflict" class="panel-feedback">
+      <p v-if="loading" role="status">{{ t('content.loading') }}</p>
+      <p v-if="loadError" role="alert">{{ t('cards.loadError') }}</p>
+      <p v-if="error && !editor && !savedPreview" role="alert">{{ errorMessage }}</p>
+      <p v-if="notice" role="status">{{ t('cards.' + notice) }}</p>
+      <UButton v-if="loadError || conflict" type="button" variant="outline" :disabled="busy" @click="reload">
+        {{ t(loadError ? 'retry' : 'content.reload') }}
       </UButton>
-    </section>
+    </div>
 
     <template v-if="list && !loadError">
-      <p v-if="!list.rows.length">{{ t('cards.empty') }}</p>
-      <ol v-else class="card-list">
-        <li v-for="(card, index) in list.rows" :key="card.id">
-          <div class="card-summary">
-            <strong :lang="card.kind === 'vocabulary' ? 'ja' : undefined">
-              {{ card.content.front_text || t(card.front_asset_id ? 'cards.imageCard' : 'cards.emptyFront') }}
-            </strong>
-            <span v-if="card.content.reading" lang="ja">{{ card.content.reading }}</span>
-            <span>{{ previewText(card.content, 'back_text', locale === 'en' ? 'en' : 'vi').text }}</span>
-            <small>{{ t('cards.' + card.kind) }} · {{ t(card.status === 'active' ? 'cards.active' : 'content.statuses.' + card.status) }}</small>
-          </div>
-          <div class="actions">
-            <ContentStatusMenu v-if="editableDeck" kind="card" :status="card.status" :position="index + 1"
-              :disabled="busy || conflict || !!editor" @confirm="(status, reason) => changeStatus(status, reason, card)" />
-            <UButton type="button" variant="outline"
-              :aria-label="t(canApproveCard(card) ? 'cards.reviewCardAt' : 'cards.previewAt', { position: index + 1 })"
-              :disabled="busy || !!editor" @click="openPreview($event, card.id)">
-              {{ t(canApproveCard(card) ? 'cards.reviewCard' : 'cards.previewCard') }}
-            </UButton>
-            <template v-if="editableDeck && canEditCard(card)">
-              <UButton type="button" variant="outline" :aria-label="t('cards.editAt', { position: index + 1 })"
-                :disabled="busy || conflict || (!!editor && (editor.card?.id !== card.id || error !== 'editorConflict'))"
-                @click="openEditor($event, card)">{{ t(error === 'editorConflict' && editor?.card?.id === card.id ? 'cards.openLatest' : 'cards.edit') }}</UButton>
-              <UButton type="button" variant="ghost" :aria-label="t('cards.upAt', { position: index + 1 })"
-                :disabled="busy || conflict || !!editor || editableRows[0]?.id === card.id"
-                @click="move(card, -1)">{{ t('cards.up') }}</UButton>
-              <UButton type="button" variant="ghost" :aria-label="t('cards.downAt', { position: index + 1 })"
-                :disabled="busy || conflict || !!editor || editableRows.at(-1)?.id === card.id"
-                @click="move(card, 1)">{{ t('cards.down') }}</UButton>
-            </template>
-          </div>
-        </li>
-      </ol>
+      <p v-if="!list.rows.length" class="panel-feedback">{{ t('cards.empty') }}</p>
+      <div v-else class="table-scroll" tabindex="0" role="region" aria-labelledby="cards-heading">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{{ t('cards.front_text') }}</th>
+              <th scope="col">{{ t('cards.answer') }}</th>
+              <th scope="col">{{ t('content.status') }}</th>
+              <th scope="col">{{ t('cards.order') }}</th>
+              <th scope="col">{{ t('content.actions') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(card, index) in list.rows" :key="card.id">
+              <th scope="row">
+                <div class="card-summary">
+                  <div class="card-thumb" aria-hidden="true">
+                    <AdminImage :source="card.front_asset_id" label="" @auth-error="handleAuth">
+                      <template #fallback>{{ index + 1 }}</template>
+                    </AdminImage>
+                  </div>
+                  <div>
+                    <strong :lang="card.kind === 'vocabulary' && card.content.front_text ? 'ja' : undefined">
+                      {{ card.content.front_text || t(card.front_asset_id ? 'cards.imageCard' : 'cards.emptyFront') }}
+                    </strong>
+                    <small v-if="card.content.reading" lang="ja">{{ card.content.reading }}</small>
+                  </div>
+                </div>
+              </th>
+              <td class="card-answer">{{ previewText(card.content, 'back_text', locale === 'en' ? 'en' : 'vi').text }}</td>
+              <td>
+                <UBadge color="neutral" variant="soft" class="status-badge" :class="card.status">
+                  {{ t(card.status === 'active' ? 'cards.active' : 'content.statuses.' + card.status) }}
+                </UBadge>
+              </td>
+              <td>
+                <div class="row-actions">
+                  <UButton type="button" color="neutral" variant="outline" :aria-label="t('cards.upAt', { position: index + 1 })"
+                    :disabled="statusBlocked || !editableDeck || !canEditCard(card) || editableRows[0]?.id === card.id"
+                    @click="move(card, -1)">↑</UButton>
+                  <UButton type="button" color="neutral" variant="outline" :aria-label="t('cards.downAt', { position: index + 1 })"
+                    :disabled="statusBlocked || !editableDeck || !canEditCard(card) || editableRows.at(-1)?.id === card.id"
+                    @click="move(card, 1)">↓</UButton>
+                </div>
+              </td>
+              <td>
+                <div class="row-actions">
+                  <UButton type="button" color="neutral" variant="outline" :aria-label="t('cards.previewAt', { position: index + 1 })"
+                    :disabled="busy" @click="openPreview($event, card.id)">{{ t('cards.previewCard') }}</UButton>
+                  <UButton v-if="editableDeck && canEditCard(card)" type="button" color="neutral" variant="outline"
+                    :aria-label="t('cards.editAt', { position: index + 1 })" :disabled="statusBlocked"
+                    @click="openEditor($event, card)">{{ t('cards.edit') }}</UButton>
+                  <UButton v-if="canApproveCard(card)" type="button" color="neutral" variant="outline"
+                    :aria-label="t('cards.reviewCardAt', { position: index + 1 })" :disabled="statusBlocked"
+                    @click="openPreview($event, card.id, true)">{{ t('cards.reviewCard') }}</UButton>
+                  <ContentStatusMenu v-if="editableDeck" kind="card" :status="card.status" :position="index + 1"
+                    :disabled="statusBlocked" :error="statusError" :commit="(status, reason) => changeStatus(status, reason, card)"
+                    @focus-fallback="heading?.focus()" />
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </template>
   </section>
+
+  <UModal :open="!!editor" :title="t(editor?.card ? 'cards.edit' : 'cards.add')" :dismissible="!saving" :close="!saving"
+    :content="{ onCloseAutoFocus: returnFocus }" class="admin-dialog" @update:open="open => { if (!open) closeEditor() }">
+    <template #body>
+      <form v-if="editor" class="dialog-section" @submit.prevent="save">
+        <fieldset class="fields" :disabled="busy">
+          <label>{{ t('cards.kind') }}
+            <select v-model="kind" :disabled="editor.card?.has_current_revision">
+              <option value="vocabulary">{{ t('cards.vocabulary') }}</option>
+              <option value="general">{{ t('cards.general') }}</option>
+            </select>
+          </label>
+          <label v-for="field in cardFields" :key="field">
+            {{ t('cards.' + field) }}
+            <textarea v-model="fields[field]" :rows="fieldLimit(field) === 500 ? 2 : 3"
+              :lang="field.endsWith('_en') ? 'en' : ['back_text', 'example_translation', 'content_note'].includes(field) ? 'vi' : field !== 'front_text' || kind === 'vocabulary' ? 'ja' : undefined"
+              :aria-invalid="errorField === field || undefined" :aria-describedby="errorField === field ? 'card-error' : undefined" />
+          </label>
+          <ImageField v-model="frontChoice" :saved="editor.card?.front_asset_id" :label="t('media.front')" @auth-error="handleAuth" />
+          <ImageField v-model="backChoice" :saved="editor.card?.back_asset_id" :label="t('media.back')" @auth-error="handleAuth" />
+        </fieldset>
+        <div>
+          <UButton type="button" color="neutral" variant="soft" :aria-expanded="draftPreview"
+            aria-controls="draft-card-preview" @click="draftPreview = !draftPreview">
+            {{ t(draftPreview ? 'cards.hidePreview' : 'cards.previewDraft') }}
+          </UButton>
+        </div>
+        <div v-show="draftPreview" id="draft-card-preview">
+          <CardPreview v-if="draftPreview" :content="fields" :kind="kind"
+            :front-image="frontImage" :back-image="backImage" @auth-error="handleAuth" />
+        </div>
+        <p v-if="error" id="card-error" class="form-error" role="alert">{{ errorMessage }}</p>
+        <p v-if="imageError" class="form-error" role="alert">{{ t('media.' + imageError) }}</p>
+        <p v-if="loadError" class="form-error" role="alert">{{ t('cards.loadError') }}</p>
+        <div class="admin-dialog-actions">
+          <UButton v-if="conflict || loadError" type="button" variant="outline" :disabled="busy" @click="reload">
+            {{ t(loadError ? 'retry' : 'content.reload') }}
+          </UButton>
+          <UButton v-if="error === 'editorConflict' && latestEditableCard"
+            type="button" variant="outline" :disabled="busy" @click="openLatestCard">{{ t('cards.openLatest') }}</UButton>
+          <UButton type="button" color="neutral" variant="outline" :disabled="saving" @click="closeEditor">{{ t('lifecycle.cancel') }}</UButton>
+          <UButton type="submit" class="button-primary" :loading="saving"
+            :disabled="busy || conflict || loadError || !editableDeck || error === 'editorConflict'">
+            {{ t('cards.saveDraft') }}
+          </UButton>
+        </div>
+      </form>
+    </template>
+  </UModal>
+
+  <UModal :open="!!savedPreview"
+    :title="t(savedPreview === 'deck' ? (reviewing ? 'cards.publishDeckAction' : 'cards.previewDeck') : (reviewing ? 'cards.reviewCard' : 'cards.previewCard'))"
+    :dismissible="!saving" :close="!saving" :content="{ onCloseAutoFocus: returnFocus }"
+    class="admin-dialog" @update:open="open => { if (!open) closePreview() }">
+    <template #body>
+      <div class="dialog-section">
+        <p v-if="publishingDeck && previewRows.length">{{ t('cards.publishSet', { count: previewRows.length }) }}</p>
+        <p v-if="publishingCard">{{ t('cards.publishRevision') }}</p>
+        <p v-if="(publishingDeck || publishingCard) && incompleteTranslations">{{ t('cards.incompleteTranslations') }}</p>
+        <AdminImage v-if="savedPreview === 'deck' && previewCover" :source="previewCover"
+          :label="t('media.cover')" @auth-error="handleAuth" />
+        <p v-if="!previewCard">{{ t('cards.emptyPreview') }}</p>
+        <template v-else>
+          <label v-if="savedPreview === 'deck' && previewRows.length > 1">
+            {{ t('cards.choosePreview') }}
+            <select :value="previewIndex" :disabled="busy" @change="changePreview(Number(($event.target as HTMLSelectElement).value))">
+              <option v-for="(card, index) in previewRows" :key="card.id" :value="index">
+                {{ index + 1 }}. {{ card.content.front_text || t(card.front_asset_id ? 'cards.imageCard' : 'cards.emptyFront') }}
+              </option>
+            </select>
+          </label>
+          <CardPreview ref="savedFace" :content="previewCard.content" :kind="previewCard.kind"
+            :front-image="previewCard.front_asset_id" :back-image="previewCard.back_asset_id" @auth-error="handleAuth" />
+        </template>
+        <p v-if="error" class="form-error" role="alert">{{ errorMessage }}</p>
+        <p v-if="imageError" class="form-error" role="alert">{{ t('media.' + imageError) }}</p>
+        <p v-if="loadError" class="form-error" role="alert">{{ t('cards.loadError') }}</p>
+        <div class="admin-dialog-actions">
+          <UButton v-if="loadError || conflict" type="button" variant="outline" :disabled="busy" @click="reload">
+            {{ t(loadError ? 'retry' : 'content.reload') }}
+          </UButton>
+          <UButton type="button" color="neutral" variant="outline" :disabled="saving" @click="closePreview">
+            {{ t(reviewing ? 'lifecycle.cancel' : 'cards.closePreview') }}
+          </UButton>
+          <UButton v-if="(publishingDeck || publishingCard) && previewCard" type="button" class="button-primary"
+            :loading="saving" :disabled="busy || conflict || loadError" @click="publish">
+            {{ t(publishingDeck ? 'cards.publishDeck' : 'cards.publishCard') }}
+          </UButton>
+        </div>
+      </div>
+    </template>
+  </UModal>
 </template>
 
 <style scoped src="./card-manager.css"></style>

@@ -2,6 +2,9 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { AuthError } from '../../lib/i18n.ts'
+import ImageField from '../../components/ImageField.vue'
+import { ImageRequestError, uploadImage } from '../../lib/adminMedia.ts'
+import type { ImageChoice } from '../../lib/adminMedia.ts'
 import { supabase } from '../../lib/supabase.ts'
 import CardManager from '../cards/CardManager.vue'
 import OverviewScreen from '../overview/OverviewScreen.vue'
@@ -25,6 +28,8 @@ const loading = ref(true)
 const loadError = ref('')
 const saving = ref(false)
 const saveError = ref('')
+const imageError = ref('')
+const cover = ref<ImageChoice>()
 const conflicted = ref(false)
 const saved = ref(false)
 const deckMetaSaves = ref(0)
@@ -49,6 +54,8 @@ const deckId = computed(() => props.route.startsWith('#deck/') ? props.route.sli
 watch(() => props.route, () => {
   saveGeneration++
   saved.value = false
+  imageError.value = ''
+  cover.value = undefined
   saving.value = false
   saveError.value = ''
   conflicted.value = false
@@ -100,6 +107,8 @@ watch([() => props.route, request, refresh], async ([route, filter], _, onCleanu
       const data = result.data as DeckDetail
       const { deck, levels, topics } = data
       detail.value = data
+      cover.value = undefined
+      imageError.value = ''
       form.value = {
         title: deck?.title ?? '',
         title_en: deck?.title_en ?? '',
@@ -134,19 +143,25 @@ async function save() {
   }
   saved.value = false
   saveError.value = ''
+  imageError.value = ''
   if (!fields.p_title || !fields.p_level_id) {
     saveError.value = 'invalid'
     return
   }
   saving.value = true
   try {
+    const coverId = await uploadImage(cover.value)
+    if (generation !== saveGeneration) return
+    const payload = { ...fields, p_images: { cover_asset_id: coverId } }
     const result = await (deck
-      ? supabase.rpc('admin_update_deck', { ...fields, p_id: deck.id, p_expected_version: deck.row_version })
-      : supabase.rpc('admin_create_deck', fields))
+      ? supabase.rpc('admin_update_deck', { ...payload, p_id: deck.id, p_expected_version: deck.row_version })
+      : supabase.rpc('admin_create_deck', payload))
     if (generation !== saveGeneration || handleAuth(result.status)) return
     if (result.status === 409) {
       conflicted.value = true
       saveError.value = 'conflict'
+    } else if (result.error?.message === 'Image is unavailable') {
+      imageError.value = 'unavailableImage'
     } else if (result.error) {
       saveError.value = result.status === 400 ? 'invalid' : result.status === 404 ? 'notFound' : 'saveError'
     } else if (deck) {
@@ -156,8 +171,13 @@ async function save() {
     } else {
       location.hash = '#deck/' + (result.data as SavedDeck).id
     }
-  } catch {
-    if (generation === saveGeneration) saveError.value = 'saveError'
+  } catch (error) {
+    if (generation !== saveGeneration) return
+    if (error instanceof ImageRequestError) {
+      if (!handleAuth(error.status)) imageError.value = error.code
+    } else {
+      saveError.value = 'saveError'
+    }
   } finally {
     if (generation === saveGeneration) saving.value = false
   }
@@ -260,7 +280,9 @@ async function save() {
               </option>
             </select>
           </label>
+          <ImageField v-model="cover" :saved="detail.deck?.cover_asset_id" :label="t('media.cover')" @auth-error="handleAuth" />
         </fieldset>
+        <p v-if="imageError" role="alert" class="mb-2">{{ t('media.' + imageError) }}</p>
         <p v-if="saveError" role="alert" class="mb-2">{{ t('content.' + saveError) }}</p>
         <p v-if="saved && !loading && !loadError" role="status" class="mb-2">{{ t('content.saved') }}</p>
         <UButton type="submit" :loading="saving" :disabled="conflicted || loading || !!loadError">

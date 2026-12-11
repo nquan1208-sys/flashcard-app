@@ -16,8 +16,8 @@ export type Card = {
   status: 'draft' | 'active' | 'archived' | 'withdrawn'
   row_version: number
   has_current_revision: boolean
-  has_front_image: boolean
-  has_back_image: boolean
+  front_asset_id: string | null
+  back_asset_id: string | null
   content: CardText
 }
 export type CardList = { deck_version: number; deck_status: DeckStatus; rows: Card[] }
@@ -30,14 +30,14 @@ export function fieldLimit(field: CardField) {
   return field === 'front_text' || field === 'reading' ? 500 : 2000
 }
 
-export function validateCard(content: CardForm, kind: CardKind, images?: Card) {
+export function validateCard(content: CardForm, kind: CardKind, images?: { front: boolean; back: boolean }) {
   for (const field of cardFields) {
     if ([...content[field].trim()].length > fieldLimit(field)) return { field, message: 'tooLong' } as const
   }
-  if (!content.front_text.trim() && (kind === 'vocabulary' || !images?.has_front_image)) {
+  if (!content.front_text.trim() && (kind === 'vocabulary' || !images?.front)) {
     return { field: 'front_text', message: 'frontRequired' } as const
   }
-  if (!content.back_text.trim() && !content.back_text_en.trim() && (kind === 'vocabulary' || !images?.has_back_image)) {
+  if (!content.back_text.trim() && !content.back_text_en.trim() && (kind === 'vocabulary' || !images?.back)) {
     return { field: 'back_text', message: 'answerRequired' } as const
   }
   if (kind === 'vocabulary' && /\p{Script=Han}/u.test(content.front_text) && !content.reading.trim()) {

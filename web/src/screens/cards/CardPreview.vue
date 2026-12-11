@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import AdminImage from '../../components/AdminImage.vue'
 import { previewText } from '../../utils/cardContent.ts'
 import type { CardKind, CardText, PreviewLocale } from '../../utils/cardContent.ts'
 
-const props = defineProps<{ content: CardText; kind: CardKind; frontImage?: boolean; backImage?: boolean }>()
+const props = defineProps<{ content: CardText; kind: CardKind; frontImage?: File | string | null; backImage?: File | string | null }>()
+const emit = defineEmits<{ authError: [status: number] }>()
 const { t, locale } = useI18n()
 const language = ref<PreviewLocale>(locale.value === 'en' ? 'en' : 'vi')
 const flipped = ref(false)
@@ -29,7 +31,7 @@ defineExpose({ resetFace })
           <span :lang="answer.language">{{ answer.text }}</span>
           <small v-if="answer.language !== language"> {{ t('cards.language.' + answer.language) }}</small>
         </p>
-        <p v-else-if="backImage">{{ t('cards.imageCard') }}</p>
+        <AdminImage v-if="backImage" :source="backImage" :label="t('media.back')" @auth-error="emit('authError', $event)" />
         <p v-if="content.reading" lang="ja">{{ content.reading }}</p>
         <p v-if="content.example_text" lang="ja">{{ content.example_text }}</p>
         <p v-if="content.example_reading" lang="ja">{{ content.example_reading }}</p>
@@ -42,7 +44,7 @@ defineExpose({ resetFace })
       </template>
       <template v-else>
         <p v-if="content.front_text" class="face-text" :lang="kind === 'vocabulary' ? 'ja' : undefined">{{ content.front_text }}</p>
-        <p v-else-if="frontImage">{{ t('cards.imageCard') }}</p>
+        <AdminImage v-if="frontImage" :source="frontImage" :label="t('media.front')" @auth-error="emit('authError', $event)" />
         <p v-if="reading && content.reading" lang="ja">{{ content.reading }}</p>
       </template>
     </div>

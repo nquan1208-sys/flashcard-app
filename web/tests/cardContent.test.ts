@@ -17,3 +17,11 @@ test('chooses a localized preview value and identifies fallback per field', () =
   assert.deepEqual(previewText(content, 'back_text', 'en'), { text: 'Trường học', language: 'vi' })
   assert.deepEqual(previewText(content, 'example_translation', 'en'), { text: 'I go to school.', language: 'en' })
 })
+
+test('image-only faces are valid for general cards and required after removing their only content', () => {
+  const content = cardForm()
+  assert.equal(validateCard(content, 'general', { front: true, back: true }), undefined)
+  assert.equal(validateCard(content, 'general', { front: false, back: true })?.field, 'front_text')
+  assert.equal(validateCard(content, 'general', { front: true, back: false })?.field, 'back_text')
+  assert.equal(validateCard(content, 'vocabulary', { front: true, back: true })?.field, 'front_text')
+})

@@ -1,6 +1,6 @@
 # PH02 — Web admin quản lý nội dung
 
-**Trạng thái** — PH02.1, PH02.1.2, PH02.2 và PH02.3 đã nghiệm thu local. PH02.4–PH02.6 chưa triển khai.
+**Trạng thái** — PH02.1 đến PH02.4 đã nghiệm thu local. PH02.5 và PH02.6 chưa triển khai.
 
 Admin có thể tạo bộ flashcard chính thức, biên tập thẻ và ảnh, xem trước, rồi xuất bản qua web admin. Kết thúc PH02, PH03 có nội dung thật và hợp đồng đọc để xây luồng khám phá và học thử.
 
@@ -67,13 +67,26 @@ Mỗi PR bàn giao giao diện, hợp đồng backend và kiểm thử của ch�
 
 ## PH02.4 — Ảnh bìa và ảnh thẻ
 
-- **Mockup và use case** — Chọn, xem trước, thay hoặc gỡ ảnh ngay trong form bộ và thẻ (`AD04`, `BR08`).
-- [ ] Lưu ảnh chính thức trong bucket private và theo dõi qua `media_assets`. Backend kiểm tra quyền, nội dung tệp và kích thước. Hỗ trợ JPEG, PNG, WebP tối đa 5 MB.
-- [ ] Chỉ liên kết asset `official` ở trạng thái `ready`. Kiểm tra quyền theo nội dung tham chiếu mỗi khi cấp quyền đọc ảnh. PH02.5 mở ảnh được phép công khai cùng hợp đồng đọc nội dung.
-- [ ] Giữ ảnh cũ cho đến khi lưu thay đổi thành công. Gỡ ảnh ở form chỉ bỏ liên kết của nội dung đang chỉnh.
-- [ ] Kiểm tra cả revision lịch sử trước khi dọn tệp. Dọn upload dở hoặc tệp hết tham chiếu qua Storage API, rồi dọn metadata tương ứng. Xác định quyền và cách chạy tác vụ dọn trong PR ảnh.
-- [ ] **Nghiệm thu** — Ảnh bìa và ảnh thẻ hợp lệ hiển thị sau khi tải lại. Tệp quá lớn hoặc giả định dạng bị từ chối (`AT15`). Admin không đọc được ảnh riêng của người học.
-- [ ] **Nghiệm thu** — Nếu upload xong nhưng lưu nội dung thất bại, ảnh cũ vẫn hoạt động và ảnh mới có thể dọn. Ảnh còn được revision tham chiếu vẫn giữ nguyên.
+- **Mockup và use case** — Chọn, xem trước, thay hoặc gỡ ảnh ngay trong form bộ và từng mặt thẻ (`AD04`, `BR08`).
+- [x] Dùng bucket private `official-media` và bảng `media_assets`. Edge Function `admin-media` kiểm tra quyền hiện hành, giới hạn 5 MiB và giải mã JPEG, PNG hoặc WebP trước khi upload. Bộ giải mã giới hạn kích thước mỗi chiều ở 8192 px và số khung ở 128 để kiểm soát tài nguyên.
+- [x] Chỉ gắn ảnh `official` ở trạng thái `ready`. Mỗi lượt tải ảnh kiểm tra quyền admin và tham chiếu từ bìa bộ hoặc revision nháp/hiện hành của thẻ chính thức. PH02.5 mở ảnh được phép công khai cùng hợp đồng đọc nội dung.
+- [x] Lưu ảnh cùng thay đổi của form và kiểm tra phiên bản trong cùng giao dịch DB. Gỡ ảnh chỉ bỏ liên kết đang chỉnh. Khi lưu thất bại, dữ liệu đã lưu tiếp tục dùng ảnh cũ.
+- [x] Cleanup kiểm tra cả bìa, hồ sơ và revision lịch sử. Asset đủ 24 giờ và hết tham chiếu được đánh dấu `pending_delete`, xóa qua Storage API rồi xóa metadata. Chạy lại để tiếp tục một lần dọn bị gián đoạn.
+- [x] **Kết quả local** — Qua 8 test web, typecheck, build, 232 kiểm tra pgTAP và Supabase advisors. Kiểm thử Edge Function và Storage với cả ba định dạng, tệp đúng hoặc vượt giới hạn, tệp lỗi, quyền truy cập và cleanup. Chrome headless dùng DOM ở 320 px để kiểm tra lưu và tải lại ảnh, lật thẻ bằng bàn phím, hủy thay đổi, upload lỗi và xung đột giữa hai admin.
+
+Chạy từ repository root sau khi khởi động Supabase local. Lệnh đầu chỉ áp dụng các migration còn thiếu. Giữ Edge Function chạy trong một terminal khi dùng web hoặc chạy bài kiểm thử tích hợp.
+
+```sh
+rtk proxy supabase migration up --local
+rtk proxy supabase functions serve admin-media
+```
+
+```sh
+rtk proxy python3 -B supabase/test_official_media.py
+rtk proxy python3 -B supabase/cleanup_official_media.py
+```
+
+Người vận hành chạy cleanup thủ công trên máy có quyền lấy `service_role` từ Supabase CLI local. Admin trên web dùng publishable key cùng phiên đăng nhập. Lệnh cleanup in số ảnh đã dọn và có thể chạy lại sau khi xử lý lỗi Storage.
 
 ## PH02.5 — Xuất bản và cung cấp nội dung công khai
 

@@ -19,7 +19,7 @@ insert into public.cards (id, deck_id, kind) values
   ('23000000-0000-4000-8000-000000000021', '23000000-0000-4000-8000-000000000011', 'vocabulary'),
   ('23000000-0000-4000-8000-000000000022', '23000000-0000-4000-8000-000000000011', 'general');
 insert into public.media_assets (id, scope, bucket_id, object_path, mime_type, size_bytes, status)
-values ('23000000-0000-4000-8000-000000000041', 'official', 'fixture', 'card.png', 'image/png', 1, 'ready');
+values ('23000000-0000-4000-8000-000000000041', 'official', 'official-media', 'card.png', 'image/png', 1, 'ready');
 insert into public.card_revisions (id, card_id, revision_number, front_text, back_text, front_asset_id) values
   ('23000000-0000-4000-8000-000000000031', '23000000-0000-4000-8000-000000000021', 1, 'こんにちは', 'Xin chào',
     '23000000-0000-4000-8000-000000000041'),

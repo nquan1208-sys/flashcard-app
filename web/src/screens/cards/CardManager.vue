@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import ImageField from '../../components/ImageField.vue'
+import { ImageRequestError, uploadImage } from '../../lib/adminMedia.ts'
+import type { ImageChoice } from '../../lib/adminMedia.ts'
 import { supabase } from '../../lib/supabase.ts'
 import CardPreview from './CardPreview.vue'
 import { cardFields, cardForm, fieldLimit, previewText, validateCard } from '../../utils/cardContent.ts'
@@ -19,6 +22,9 @@ const saving = ref(false)
 const conflict = ref(false)
 const notice = ref('')
 const error = ref('')
+const imageError = ref('')
+const frontChoice = ref<ImageChoice>()
+const backChoice = ref<ImageChoice>()
 const errorField = ref<CardField>()
 const editor = ref<{ card?: Card; version: number }>()
 const kind = ref<CardKind>('vocabulary')
@@ -37,6 +43,8 @@ let opener: HTMLElement | null
 const editableDeck = computed(() => list.value?.deck_status === 'draft' || list.value?.deck_status === 'published')
 const editableRows = computed(() => list.value?.rows.filter(canEditCard) ?? [])
 const busy = computed(() => loading.value || saving.value || props.disabled)
+const frontImage = computed(() => frontChoice.value === undefined ? editor.value?.card?.front_asset_id : frontChoice.value)
+const backImage = computed(() => backChoice.value === undefined ? editor.value?.card?.back_asset_id : backChoice.value)
 const previewCard = computed(() => previewRows.value[previewIndex.value])
 
 function canEditCard(card: Card) {
@@ -49,6 +57,7 @@ function returnFocus() {
 }
 
 function clearFeedback() {
+  imageError.value = ''
   error.value = ''
   errorField.value = undefined
   notice.value = ''
@@ -104,6 +113,8 @@ function openEditor(event: Event, card?: Card) {
   editor.value = { card, version: card?.row_version ?? list.value.deck_version }
   kind.value = card?.kind ?? 'vocabulary'
   fields.value = cardForm(card?.content)
+  frontChoice.value = undefined
+  backChoice.value = undefined
   draftPreview.value = false
   clearFeedback()
   void nextTick(() => editorHeading.value?.focus())
@@ -140,16 +151,20 @@ function closePreview() {
 
 async function mutate(
   action: 'admin_save_card' | 'admin_move_card',
-  args: Record<string, unknown>,
+  args: Record<string, unknown> | (() => Promise<Record<string, unknown>>),
   deckVersion?: number,
 ) {
   saving.value = true
   try {
-    const result = await supabase.rpc(action, { p_deck_id: props.deckId, ...args })
+    const payload = typeof args === 'function' ? await args() : args
+    if (!mounted) return
+    const result = await supabase.rpc(action, { p_deck_id: props.deckId, ...payload })
     if (!mounted || handleAuth(result.status)) return
     if (result.status === 409) {
       conflict.value = true
       error.value = 'conflict'
+    } else if (result.error?.message === 'Image is unavailable') {
+      imageError.value = 'unavailableImage'
     } else if (result.error) {
       const field = result.error.details as CardField
       if (result.status === 400 && cardFields.includes(field)) {
@@ -168,8 +183,13 @@ async function mutate(
       }
       await load()
     }
-  } catch {
-    if (mounted) error.value = 'saveError'
+  } catch (failure) {
+    if (!mounted) return
+    if (failure instanceof ImageRequestError) {
+      if (!handleAuth(failure.status)) imageError.value = failure.code
+    } else {
+      error.value = 'saveError'
+    }
   } finally {
     if (mounted) {
       saving.value = false
@@ -182,17 +202,21 @@ function save() {
   if (!editor.value || !editableDeck.value || busy.value || conflict.value || error.value === 'editorConflict') return
   clearFeedback()
   const { card, version } = editor.value
-  const validation = validateCard(fields.value, kind.value, card)
+  const validation = validateCard(fields.value, kind.value, { front: !!frontImage.value, back: !!backImage.value })
   if (validation) {
     error.value = validation.message
     errorField.value = validation.field
     return
   }
-  void mutate('admin_save_card', {
-    p_card_id: card?.id ?? null,
-    p_expected_version: version,
-    p_kind: kind.value,
-    p_content: fields.value,
+  void mutate('admin_save_card', async () => {
+    const front = await uploadImage(frontChoice.value)
+    const back = await uploadImage(backChoice.value)
+    return {
+      p_card_id: card?.id ?? null,
+      p_expected_version: version,
+      p_kind: kind.value,
+      p_content: { ...fields.value, front_asset_id: front, back_asset_id: back },
+    }
   }, card ? undefined : version)
 }
 
@@ -246,7 +270,10 @@ function move(card: Card, direction: number) {
             :lang="field.endsWith('_en') ? 'en' : ['back_text', 'example_translation', 'content_note'].includes(field) ? 'vi' : field !== 'front_text' || kind === 'vocabulary' ? 'ja' : undefined"
             :aria-invalid="errorField === field || undefined" :aria-describedby="errorField === field ? 'card-error' : undefined" />
         </label>
+        <ImageField v-model="frontChoice" :saved="editor.card?.front_asset_id" :label="t('media.front')" @auth-error="handleAuth" />
+        <ImageField v-model="backChoice" :saved="editor.card?.back_asset_id" :label="t('media.back')" @auth-error="handleAuth" />
       </fieldset>
+      <p v-if="imageError" role="alert">{{ t('media.' + imageError) }}</p>
       <div class="actions">
         <UButton type="submit" :loading="saving" :disabled="busy || conflict || loadError || !editableDeck || error === 'editorConflict'">
           {{ t('cards.saveDraft') }}
@@ -257,7 +284,7 @@ function move(card: Card, direction: number) {
       </div>
       <div v-show="draftPreview" id="draft-card-preview">
         <CardPreview v-if="draftPreview" :content="fields" :kind="kind"
-          :front-image="editor.card?.has_front_image" :back-image="editor.card?.has_back_image" />
+          :front-image="frontImage" :back-image="backImage" @auth-error="handleAuth" />
       </div>
     </form>
 
@@ -269,7 +296,7 @@ function move(card: Card, direction: number) {
       <p v-if="!previewCard">{{ t('cards.emptyPreview') }}</p>
       <template v-else>
         <CardPreview ref="savedFace" :content="previewCard.content" :kind="previewCard.kind"
-          :front-image="previewCard.has_front_image" :back-image="previewCard.has_back_image" />
+          :front-image="previewCard.front_asset_id" :back-image="previewCard.back_asset_id" @auth-error="handleAuth" />
         <div v-if="savedPreview === 'deck'" class="actions">
           <UButton type="button" variant="outline" :disabled="previewIndex === 0" @click="changePreview(-1)">
             {{ t('cards.previousCard') }}
@@ -288,7 +315,7 @@ function move(card: Card, direction: number) {
         <li v-for="(card, index) in list.rows" :key="card.id">
           <div class="card-summary">
             <strong :lang="card.kind === 'vocabulary' ? 'ja' : undefined">
-              {{ card.content.front_text || t(card.has_front_image ? 'cards.imageCard' : 'cards.emptyFront') }}
+              {{ card.content.front_text || t(card.front_asset_id ? 'cards.imageCard' : 'cards.emptyFront') }}
             </strong>
             <span v-if="card.content.reading" lang="ja">{{ card.content.reading }}</span>
             <span>{{ previewText(card.content, 'back_text', locale === 'en' ? 'en' : 'vi').text }}</span>

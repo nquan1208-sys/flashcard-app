@@ -1,6 +1,6 @@
 # PH02 — Web admin quản lý nội dung
 
-**Trạng thái** — PH02.1 đến PH02.4 đã nghiệm thu local. PH02.5 và PH02.6 chưa triển khai.
+**Trạng thái** — PH02.1 đến PH02.5 đã nghiệm thu local. PH02.6 chưa triển khai.
 
 Admin có thể tạo bộ flashcard chính thức, biên tập thẻ và ảnh, xem trước, rồi xuất bản qua web admin. Kết thúc PH02, PH03 có nội dung thật và hợp đồng đọc để xây luồng khám phá và học thử.
 
@@ -91,12 +91,37 @@ Người vận hành chạy cleanup thủ công trên máy có quyền lấy `se
 ## PH02.5 — Xuất bản và cung cấp nội dung công khai
 
 - **Mockup và use case** — Xem trước trước khi xuất bản, xác nhận xuất bản bộ và duyệt thẻ riêng trong bộ đã xuất bản (`AD06`, hợp đồng đọc cho `G01`–`G03`).
-- [ ] Kiểm tra bộ có ít nhất một thẻ hợp lệ, các trường bắt buộc đầy đủ và ảnh được tham chiếu đều `ready`. Cho xuất bản với một bản nghĩa hợp lệ và cảnh báo bản còn thiếu. Khi xuất bản bộ, xác nhận tập thẻ sẽ công khai.
-- [ ] Khi thêm hoặc sửa thẻ trong bộ đã xuất bản, duyệt riêng để đưa revision nháp thành revision hiện hành. Cập nhật trạng thái, con trỏ revision và audit trong cùng giao dịch. Giữ định danh thẻ, tiến độ, ghi chú và các revision đã được lịch sử tham chiếu.
-- [ ] Cung cấp danh sách, chi tiết bộ `official/published` và preview công khai tối đa 5 thẻ `active` theo thứ tự cố định, chỉ lấy revision hiện hành. Giới hạn do backend áp dụng và không cho lấy thêm thẻ bằng offset, ID trực tiếp hoặc truy vấn bảng. Chỉ cấp ảnh bìa và ảnh của nội dung được phép đọc qua đường công khai.
-- [ ] Bàn giao shape dữ liệu gồm các trường Anh/Việt và quy tắc gắn nhãn khi hiển thị bản thay thế, bộ lọc, phân trang danh sách, giới hạn preview và cách xử lý khi bộ không còn khả dụng cho PH03.
-- [ ] **Nghiệm thu** — Admin tạo bộ có Kanji, Hiragana và ảnh, xem trước rồi xuất bản. Client chỉ dùng publishable key đọc được bộ và preview đúng phạm vi. Bộ rỗng, thẻ lỗi hoặc ảnh chưa sẵn sàng bị từ chối xuất bản. Learner không đọc được bản nháp bằng URL hoặc truy cập dữ liệu trực tiếp (`AT18`).
-- [ ] **Nghiệm thu** — Sau khi duyệt revision, nội dung mới xuất hiện và tiến độ vẫn giữ (`AT11`). Lỗi ghi audit làm giao dịch thất bại (`AT27`).
+- [x] Kiểm tra bộ có ít nhất một thẻ hợp lệ, các trường bắt buộc đầy đủ và ảnh được tham chiếu đều `ready`. Cho xuất bản với một bản nghĩa hợp lệ và cảnh báo bản còn thiếu. Khi xuất bản bộ, xác nhận tập thẻ sẽ công khai.
+- [x] Khi thêm hoặc sửa thẻ trong bộ đã xuất bản, duyệt riêng để đưa revision nháp thành revision hiện hành. Cập nhật trạng thái, con trỏ revision và audit trong cùng giao dịch. Giữ định danh thẻ, tiến độ, ghi chú và các revision đã được lịch sử tham chiếu.
+- [x] Cung cấp danh sách, chi tiết bộ `official/published` và preview công khai tối đa 5 thẻ `active` theo thứ tự cố định, chỉ lấy revision hiện hành. Giới hạn do backend áp dụng và không cho lấy thêm thẻ bằng offset, ID trực tiếp hoặc truy vấn bảng. Chỉ cấp ảnh bìa và ảnh của nội dung được phép đọc qua đường công khai.
+- [x] Bàn giao shape dữ liệu gồm các trường Anh/Việt và quy tắc gắn nhãn khi hiển thị bản thay thế, bộ lọc, phân trang danh sách, giới hạn preview và cách xử lý khi bộ không còn khả dụng cho PH03.
+- [x] **Nghiệm thu** — Admin tạo bộ có Kanji, Hiragana và ảnh, xem trước rồi xuất bản. Client chỉ dùng publishable key đọc được bộ và preview đúng phạm vi. Bộ rỗng, thẻ lỗi hoặc ảnh chưa sẵn sàng bị từ chối xuất bản. Learner không đọc được bản nháp bằng URL hoặc truy cập dữ liệu trực tiếp (`AT18`).
+- [x] **Nghiệm thu** — Sau khi duyệt revision, nội dung mới xuất hiện và tiến độ vẫn giữ (`AT11`). Lỗi ghi audit làm giao dịch thất bại (`AT27`).
+- [x] **Kết quả local** — Qua 8 test web, kiểm tra kiểu, build, 288 kiểm tra pgTAP và Supabase advisors. Chrome headless kiểm tra DOM ở 320 px qua luồng tạo bộ có ảnh, lật thẻ bằng bàn phím, xác nhận, xử lý thay đổi đồng thời, tải lại và duyệt revision. Kiểm thử HTTP dùng publishable key kiểm tra bộ nháp, giới hạn 5 thẻ, ảnh bìa, ảnh thẻ trong preview và từ chối ảnh của thẻ thứ sáu.
+
+### Hợp đồng đọc cho PH03
+
+Gọi RPC qua Supabase SDK hoặc gửi `POST /rest/v1/rpc/<tên_rpc>` với header `apikey` chứa publishable key và body JSON. Khách dùng publishable key, learner có phiên gửi thêm access token. Sau khi [nạp demo local](../phase-1/local-backend.md), bộ **Chào hỏi / Greetings** có ID `14000000-0000-4000-8000-000000000101`.
+
+| RPC | Đầu vào | Đầu ra |
+|---|---|---|
+| `list_public_decks` | Các trường tùy chọn `p_query`, `p_level_id`, `p_topic_id`, `p_sort`, `p_page` | `{ rows, total }`. Tìm chuỗi con trong tên Việt và Anh, không phân biệt hoa thường. Mỗi trang 25 bộ, bắt đầu từ 1. `newest` mặc định sắp theo ngày xuất bản giảm dần, `title` sắp theo tên Việt tăng dần. Trùng giá trị thì sắp theo ID. |
+| `get_public_deck` | `{ p_deck_id }` | `{ deck, preview }`. Preview gồm tối đa 5 thẻ `active` đầu tiên theo `sort_order, id`, dùng revision hiện hành. Thiếu bộ khả dụng trả HTTP 404 với mã `PT404`. |
+
+`rows` và `deck` có cùng shape gồm `id`, `title`, `title_en`, `description`, `description_en`, `cover_asset_id`, `level_id`, `level_name`, `topic_id`, `topic_name`, `topic_name_en`, `author_name`, `published_at` và `card_count`. Số thẻ gồm toàn bộ thẻ đang hoạt động. Có thể lấy bộ lọc đang hoạt động từ bảng `levels` và `topics`.
+
+Mỗi phần tử `preview` có `id`, `kind`, `revision_id`, `front_asset_id`, `back_asset_id` và `content`. Trong `content`, `front_text`, `reading`, `example_text` và `example_reading` dùng chung. Các cặp `back_text` / `back_text_en`, `example_translation` / `example_translation_en` và `content_note` / `content_note_en` lần lượt là bản Việt và Anh. Với từng cặp, hiển thị bản theo ngôn ngữ đã chọn. Nếu bản đó trống, dùng bản còn lại kèm nhãn **Tiếng Việt** hoặc **English** và đặt thuộc tính `lang` tương ứng. Ẩn trường tùy chọn nếu cả hai bản đều trống. Áp dụng cùng quy tắc cho tên, mô tả và chủ đề.
+
+Gọi `GET /functions/v1/public-media?deck=<deck_id>&id=<asset_id>` với publishable key để tải byte ảnh. Bỏ qua trường ảnh `null`. Mỗi lượt tải kiểm tra lại ảnh bìa hoặc ảnh của thẻ trong preview và trả `Cache-Control: private, no-store`. Khi RPC chi tiết trả 404, hiển thị thông báo bộ không còn khả dụng và cho quay lại danh sách. Khi một ảnh trả 404, tải lại chi tiết để cập nhật nội dung.
+
+```ts
+const catalog = await supabase.rpc('list_public_decks', { p_query: 'Greetings', p_page: 1 })
+const detail = await supabase.rpc('get_public_deck', {
+  p_deck_id: '14000000-0000-4000-8000-000000000101',
+})
+```
+
+Chạy `rtk proxy supabase migration up --local` tại repository root. Giữ `rtk proxy supabase functions serve` chạy để phục vụ cả hai hàm ảnh. Luồng HTTP tái hiện bằng `rtk proxy python3 -B supabase/test_official_media.py`.
 
 ## PH02.6 — Lưu trữ, gỡ khẩn cấp và khôi phục
 
@@ -114,4 +139,4 @@ Người vận hành chạy cleanup thủ công trên máy có quyền lấy `se
 - [ ] Web admin local đi qua luồng đăng nhập → tạo bộ → thêm và xếp thẻ → gắn ảnh → xem trước → xuất bản → lưu trữ, gỡ khẩn cấp và khôi phục về nháp.
 - [ ] Kiểm thử backend trên local/test với khách, learner, người đang theo học, admin active và tài khoản mất quyền. Kiểm tra RLS/grants, hợp đồng đọc/ghi, lịch sử revision, ảnh và audit. Dùng fixture học tập cho các điều kiện PH03 chưa có UI.
 - [ ] Ghi kết quả kiểm thử UI, kiểm tra kiểu và build từ `web/`, cùng kết quả kiểm thử DB từ repository root theo quy ước `rtk`.
-- [ ] Bàn giao bộ mẫu đã xuất bản và cách gọi hợp đồng đọc để PH03 dùng được ngay.
+- [x] Bàn giao bộ mẫu đã xuất bản và cách gọi hợp đồng đọc để PH03 dùng được ngay.

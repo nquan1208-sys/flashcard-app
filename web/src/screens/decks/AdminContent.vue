@@ -49,6 +49,10 @@ function advanceDeckVersion(before: number, after: number) {
   if (deck?.row_version === before) deck.row_version = after
 }
 
+function markDeckPublished() {
+  if (detail.value?.deck) detail.value.deck.status = 'published'
+}
+
 const deckId = computed(() => props.route.startsWith('#deck/') ? props.route.slice(6) : null)
 
 watch(() => props.route, () => {
@@ -294,7 +298,7 @@ async function save() {
       </form>
       <CardManager v-if="detail?.deck" :key="detail.deck.id" :deck-id="detail.deck.id"
         :disabled="saving || loading || !!loadError" :metadata-saves="deckMetaSaves"
-        @auth-error="handleAuth" @deck-version="advanceDeckVersion" />
+        @auth-error="handleAuth" @deck-version="advanceDeckVersion" @deck-published="markDeckPublished" />
     </div>
 
     <div v-if="loading || loadError" class="content pt-0">

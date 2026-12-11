@@ -23,6 +23,7 @@ IMAGES = {
     "image/webp": "UklGRjwAAABXRUJQVlA4IDAAAADQAQCdASoCAAIAAUAmJaACdLoB+AADsAD+8ut//NgVzXPv9//S4P0uD9Lg/9KQAAA=",
 }
 FUNCTION = "functions/v1/admin-media"
+PUBLIC_FUNCTION = "functions/v1/public-media"
 BUCKET = "official-media"
 MAX_BYTES = 5 * 1024 * 1024
 
@@ -116,6 +117,35 @@ def main():
         _, denied = call(f"storage/v1/object/authenticated/{BUCKET}/{cover}", 400, admin)
         assert json.loads(denied)["statusCode"] == "404"
 
+        hidden = upload(admin, png, "image/png")
+        for version in range(2, 7):
+            call("rest/v1/rpc/admin_save_card", 204, admin, method="POST", data={
+                "p_deck_id": str(deck), "p_card_id": None, "p_expected_version": version, "p_kind": "vocabulary",
+                "p_content": {"front_text": "猫", "reading": "ねこ", "back_text_en": "Cat",
+                              "front_asset_id": hidden if version == 6 else None},
+            })
+        public_image = f"{PUBLIC_FUNCTION}?deck={deck}&id="
+        call(public_image + cover, 404)
+        call("rest/v1/rpc/get_public_deck", 404, method="POST", data={"p_deck_id": str(deck)})
+        saved = rpc("admin_list_cards", 200, admin, p_deck_id=str(deck))
+        call("rest/v1/rpc/admin_publish_deck", 204, admin, method="POST", data={
+            "p_deck_id": str(deck), "p_expected_version": saved["deck_version"],
+            "p_cards": [{"id": card["id"], "row_version": card["row_version"]} for card in saved["rows"]],
+        })
+        detail = rpc("get_public_deck", 200, None, p_deck_id=str(deck))
+        assert detail["deck"]["card_count"] == 6 and len(detail["preview"]) == 5
+        assert detail["preview"][1]["content"]["reading"] == "ねこ"
+        assert rpc("get_public_deck", 200, learner, p_deck_id=str(deck)) == detail
+        for asset, mime, expected_bytes in [
+            (cover, "image/png", exact_limit),
+            (front, "image/jpeg", samples["image/jpeg"]),
+            (back, "image/webp", samples["image/webp"]),
+        ]:
+            headers, content = call(public_image + asset, 200)
+            assert content == expected_bytes and headers["Content-Type"] == mime
+            assert "no-store" in headers["Cache-Control"]
+        call(public_image + hidden, 404)
+
         sql(f"update public.account_access set role = 'learner' where user_id = '{admin_id}'")
         call(f"{FUNCTION}?id={cover}", 403, admin)
         upload(admin, png, "image/png", 403)
@@ -136,4 +166,4 @@ def main():
 
 if __name__ == "__main__":
     main()
-    print("Official media integration passed.")
+    print("Official media and public preview integration passed.")

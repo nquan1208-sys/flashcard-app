@@ -417,3 +417,6 @@ enabled = true
 [functions.admin-media]
 # Validate the caller with Auth inside the function, including signed tokens from local Auth.
 verify_jwt = false
+
+[functions.public-media]
+verify_jwt = false

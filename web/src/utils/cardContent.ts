@@ -16,11 +16,17 @@ export type Card = {
   status: 'draft' | 'active' | 'archived' | 'withdrawn'
   row_version: number
   has_current_revision: boolean
+  has_pending_revision: boolean
   front_asset_id: string | null
   back_asset_id: string | null
   content: CardText
 }
-export type CardList = { deck_version: number; deck_status: DeckStatus; rows: Card[] }
+export type CardList = {
+  deck_version: number
+  deck_status: DeckStatus
+  cover_asset_id: string | null
+  rows: Card[]
+}
 
 export function cardForm(content?: CardText): CardForm {
   return Object.fromEntries(cardFields.map(field => [field, content?.[field] ?? ''])) as CardForm

@@ -17,9 +17,9 @@ const textFields = ['title', 'title_en', 'description', 'description_en'] as con
     <UFormField v-for="key in textFields" :key="key" class="full" :label="t('content.' + key)"
       :name="key" :required="key === 'title'">
       <UInput v-if="key.startsWith('title')" v-model="form[key]" class="w-full" :ui="{ base: 'admin-input' }"
-        :required="key === 'title'" maxlength="100" :lang="key.endsWith('_en') ? 'en' : 'vi'" />
+        :required="key === 'title'" :lang="key.endsWith('_en') ? 'en' : 'vi'" />
       <UTextarea v-else v-model="form[key]" class="w-full" :ui="{ base: 'admin-input' }"
-        maxlength="2000" :rows="2" :lang="key.endsWith('_en') ? 'en' : 'vi'" />
+        :rows="2" :lang="key.endsWith('_en') ? 'en' : 'vi'" />
       <small v-if="locale === 'en' && key === 'title_en' && !form.title_en.trim() && form.title.trim()">
         {{ t('content.vietnamese') }} <span lang="vi">{{ form.title }}</span>
       </small>

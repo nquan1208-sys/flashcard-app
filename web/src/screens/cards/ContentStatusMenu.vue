@@ -3,6 +3,7 @@ import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Card } from '../../utils/cardContent.ts'
 import type { DeckStatus } from '../../utils/deckContent.ts'
+import { withdrawalReasonSchema } from '../../utils/formValidation.ts'
 
 type Target = 'archived' | 'withdrawn' | 'draft'
 
@@ -23,9 +24,12 @@ const pending = ref(false)
 const failed = ref(false)
 const menuTrigger = ref<{ $el: HTMLElement }>()
 let opener: HTMLElement | undefined
-const trimmedReason = computed(() => reason.value.trim())
-const valid = computed(() => target.value !== 'withdrawn'
-  || (trimmedReason.value.length > 0 && [...trimmedReason.value].length <= 500))
+const reasonValidation = computed(() => withdrawalReasonSchema.safeParse(reason.value))
+const valid = computed(() => target.value !== 'withdrawn' || reasonValidation.value.success)
+const reasonError = computed(() => {
+  const issue = reasonValidation.value.error?.issues[0]
+  if (reason.value && issue) return t('validation.' + issue.message, { limit: 500 })
+})
 const targets = computed(() => {
   const statuses: Target[] = []
   if (['draft', 'published', 'active'].includes(props.status)) statuses.push('archived')
@@ -67,7 +71,8 @@ async function confirm() {
   pending.value = true
   failed.value = false
   try {
-    if (await props.commit(target.value, target.value === 'withdrawn' ? trimmedReason.value : null)) open.value = false
+    const submittedReason = target.value === 'withdrawn' ? reasonValidation.value.data ?? null : null
+    if (await props.commit(target.value, submittedReason)) open.value = false
     else failed.value = true
   } finally {
     pending.value = false
@@ -96,10 +101,9 @@ async function confirm() {
     :content="{ onCloseAutoFocus: restoreFocus }" @update:open="dismiss">
     <template #body>
       <form class="grid gap-4" @submit.prevent="confirm">
-        <label v-if="target === 'withdrawn'" class="grid gap-2">
-          {{ t('lifecycle.reason') }}
+        <UFormField v-if="target === 'withdrawn'" :label="t('lifecycle.reason')" :error="reasonError">
           <UTextarea v-model="reason" class="w-full" :ui="{ base: 'admin-input' }" required :rows="3" :disabled="pending" />
-        </label>
+        </UFormField>
         <p v-if="failed" class="form-error" role="alert">{{ error }}</p>
         <div class="admin-dialog-actions">
           <UButton type="button" color="neutral" variant="outline" class="button-outline" :disabled="pending" @click="dismiss(false)">

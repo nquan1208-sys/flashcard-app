@@ -1,7 +1,6 @@
 import { supabase, supabaseConfig } from './supabase.ts'
 
 export type ImageChoice = File | null | undefined
-export const maxImageBytes = 5 * 1024 * 1024
 
 export class ImageRequestError extends Error {
   constructor(readonly status: number, readonly code: string) {

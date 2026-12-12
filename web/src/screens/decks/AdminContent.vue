@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { FormSubmitEvent } from '@nuxt/ui'
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AdminImage from '../../components/AdminImage.vue'
@@ -10,6 +11,7 @@ import CardManager from '../cards/CardManager.vue'
 import ContentStatusMenu from '../cards/ContentStatusMenu.vue'
 import OverviewScreen from '../overview/OverviewScreen.vue'
 import type { DeckDetail, DeckForm, DeckList, DeckStatus, Overview, SavedDeck } from '../../utils/deckContent.ts'
+import { deckSchema } from '../../utils/formValidation.ts'
 import DeckTable from './DeckTable.vue'
 import DeckFields from './DeckFields.vue'
 
@@ -43,6 +45,7 @@ const emptyForm = (): DeckForm => ({
   title: '', title_en: '', description: '', description_en: '', level_id: '', topic_id: '',
 })
 const form = ref(emptyForm())
+const schema = computed(() => deckSchema((key, limit) => t('validation.' + key, { limit })))
 const editor = ref<'create' | 'edit'>()
 const listTitle = ref<HTMLElement>()
 const detailTitle = ref<HTMLElement>()
@@ -228,7 +231,7 @@ watch([view, request, refresh], async ([route, filter], previous, onCleanup) => 
 
 onUnmounted(() => { saveGeneration++ })
 
-async function save() {
+async function save({ data }: FormSubmitEvent<DeckForm>) {
   const creating = editor.value === 'create'
   if (!editor.value || saving.value || conflicted.value ||
     (creating ? !catalogs.value : loading.value || !!loadError.value || !deck.value)) return
@@ -236,20 +239,16 @@ async function save() {
   const version = editVersion
   const id = deck.value?.id
   const fields = {
-    p_title: form.value.title.trim(),
-    p_title_en: form.value.title_en.trim(),
-    p_description: form.value.description.trim(),
-    p_description_en: form.value.description_en.trim(),
-    p_level_id: form.value.level_id || null,
-    p_topic_id: form.value.topic_id || null,
+    p_title: data.title,
+    p_title_en: data.title_en,
+    p_description: data.description,
+    p_description_en: data.description_en,
+    p_level_id: data.level_id,
+    p_topic_id: data.topic_id || null,
   }
   saved.value = false
   saveError.value = ''
   imageError.value = ''
-  if (!fields.p_title || !fields.p_level_id) {
-    saveError.value = 'invalid'
-    return
-  }
   saving.value = true
   try {
     const coverId = await uploadImage(cover.value)
@@ -410,7 +409,7 @@ async function save() {
       :ui="{ overlay: 'admin-dialog-overlay' }"
       class="admin-dialog" @update:open="closeEditor">
       <template #body>
-        <UForm v-if="editorCatalogs" :state="form" @submit="save">
+        <UForm v-if="editorCatalogs" :state="form" :schema="schema" novalidate @submit="save">
           <DeckFields v-model="form" v-model:cover="cover" :levels="editorCatalogs.levels" :topics="editorCatalogs.topics"
             :saved-cover="editor === 'edit' ? deck?.cover_asset_id : undefined"
             :disabled="saving || (editor === 'edit' && loading)" @auth-error="handleAuth" />

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { maxImageBytes } from '../lib/adminMedia.ts'
 import type { ImageChoice } from '../lib/adminMedia.ts'
+import { imageSchema } from '../utils/formValidation.ts'
 import AdminImage from './AdminImage.vue'
 
 const choice = defineModel<ImageChoice>()
@@ -20,8 +20,9 @@ function select(event: Event) {
   const file = input.files?.[0]
   input.value = ''
   if (!file) return
-  error.value = file.size > maxImageBytes ? 'tooLarge' : file.size === 0 ? 'invalidImage' : ''
-  if (!error.value) choice.value = file
+  const result = imageSchema.safeParse(file)
+  error.value = result.error?.issues[0]?.message ?? ''
+  if (result.success) choice.value = result.data
 }
 
 function remove() {

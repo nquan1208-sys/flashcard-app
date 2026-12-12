@@ -265,8 +265,127 @@ async function run() {
     await action('logout')
     await onPage('Đăng nhập')
     assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'), false)
-    assert.deepEqual(exceptions, [])
     console.log('✓ Đăng nhập và quyền, biên tập ảnh/thẻ, xuất bản và vòng đời, tài khoản, audit, kiểm tra DOM ở 320–1280px.')
+
+    if (process.env.ADMIN_DOM_FIXTURE) {
+      const fixture = JSON.parse(await readFile(process.env.ADMIN_DOM_FIXTURE, 'utf8'))
+      const url = new URL(process.env.ADMIN_DOM_URL || 'http://127.0.0.1:5173/')
+      assert.equal(url.hostname, '127.0.0.1', 'Use a local admin server')
+      url.hash = '#decks'
+      await send('Page.navigate', { url: url.href })
+      const form = '.login form'
+      const email = '[name=email]'
+      const password = '[name=password]'
+      const dialog = '[role=dialog]'
+      const widths = [1280, 1050, 800, 560, 320]
+      const style = (selector, property) => evaluate(`getComputedStyle(${element(selector)})[${JSON.stringify(property)}]`)
+      const noPageOverflow = async width => {
+        assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'), false, width + 'px page overflow')
+      }
+      const press = async (key, keyCode) => {
+        await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code: key, windowsVirtualKeyCode: keyCode })
+        await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key, windowsVirtualKeyCode: keyCode })
+      }
+      const signIn = async credentials => {
+        await field(email, credentials.email)
+        await field(password, credentials.password)
+        await submit(form)
+      }
+
+      await until(`!!${element(form)}`)
+      assert.deepEqual(await evaluate(`[${element(email)}.value, ${element(password)}.value]`), ['', ''])
+      assert.equal(await evaluate(`${element(email)}.autocomplete`), 'username')
+      assert.equal(await evaluate(`${element(password)}.autocomplete`), 'current-password')
+      for (const width of widths) {
+        await size(width)
+        assert.equal(await style('.login', 'width'), Math.min(960, width - 32) + 'px')
+        assert.equal(await style('.login-side', 'display'), width > 560 ? 'grid' : 'none')
+        assert.equal(await style('.login h1', 'fontSize'), '36px')
+        assert.equal(await style(email, 'minHeight'), '42px')
+        assert.equal(await style(email, 'borderRadius'), '10px')
+        await noPageOverflow(width)
+      }
+      await press('Tab', 9)
+      assert.equal(await evaluate('document.activeElement.className'), 'skip')
+      await press('Enter', 13)
+      assert.equal(await evaluate('document.activeElement.id'), 'main')
+      await evaluate(`${element(email)}.focus()`)
+      await until(`getComputedStyle(${element(email)}).outlineColor === "rgb(113, 52, 14)"`)
+      assert.equal(await style(email, 'outlineWidth'), '3px')
+      const submitButton = '.login button[type=submit]'
+      const pointer = await evaluate(`(() => {
+        const { x, y, width, height } = ${element(submitButton)}.getBoundingClientRect()
+        return { x: x + width / 2, y: y + height / 2 }
+      })()`)
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...pointer })
+      await until(`getComputedStyle(${element(submitButton)}).backgroundColor === "rgb(242, 167, 121)"`)
+
+      await signIn({ ...fixture.admin, password: 'invalid-password' })
+      await until('document.querySelector(".login [role=alert]")?.textContent.includes("không đúng")')
+      await signIn(fixture.learner)
+      await until('document.querySelector(".login [role=alert]")?.textContent.includes("không có quyền")')
+      await until('!document.querySelector(".login button[type=submit]").disabled')
+      await signIn(fixture.admin)
+      await until('!!document.querySelector("tbody img") && document.querySelector("tbody img").naturalWidth > 0')
+      for (const width of widths) {
+        await size(width)
+        const desktop = width > 800
+        assert.equal(await style('.sidebar', 'position'), desktop ? 'sticky' : 'static')
+        assert.equal(await style('.sidebar', 'width'), (desktop ? width > 1050 ? 236 : 190 : width) + 'px')
+        assert.equal(await style('.sidebar nav', 'flexWrap'), desktop ? 'nowrap' : 'wrap')
+        assert.equal(await style('.identity', 'display'), desktop ? 'flex' : 'none')
+        assert.equal(await style('[aria-current=page]', 'backgroundColor'), 'rgb(223, 246, 234)')
+        assert.equal(await style('.admin-main', 'paddingTop'), desktop ? '32px' : '24px')
+        await noPageOverflow(width)
+      }
+      await size(1280)
+      await route('#overview')
+      await until('document.activeElement.id === "main" && !!document.querySelector(".hero")')
+      assert.ok((await text('.identity')).includes(fixture.admin.email))
+      await language('.topbar select', 'en')
+      assert.equal(await evaluate('document.documentElement.lang'), 'en')
+      for (const width of widths) {
+        await size(width)
+        await noPageOverflow(width)
+      }
+      await size(1280)
+      await route('#decks/new')
+      await until(`!!${element(dialog)} && ${element(dialog)}.contains(document.activeElement) && !!${element(dialog + ' input')}`)
+      await evaluate('Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => {})))')
+      assert.equal(await style(dialog, 'width'), '600px')
+      assert.equal(await style(dialog, 'borderRadius'), '20px')
+      await size(320)
+      assert.equal(await style(dialog, 'width'), '292px')
+      await press('Escape', 27)
+      await until(`!${element(dialog)} && location.hash === "#decks" && document.activeElement.matches("main h1")`)
+
+      let accessRequest
+      const captureAccessRequest = event => {
+        const message = JSON.parse(event.data)
+        if (message.method === 'Fetch.requestPaused') accessRequest = message.params.requestId
+      }
+      socket.addEventListener('message', captureAccessRequest)
+      await send('Fetch.enable', { patterns: [{ urlPattern: '*/rest/v1/account_access*' }] })
+      await send('Page.reload')
+      for (let attempt = 0; attempt < 100 && !accessRequest; attempt++) await wait(40)
+      assert.ok(accessRequest, 'Session recovery checks admin access after reload')
+      await send('Fetch.fulfillRequest', {
+        requestId: accessRequest,
+        responseCode: 500,
+        responseHeaders: [{ name: 'access-control-allow-origin', value: url.origin }],
+      })
+      await send('Fetch.disable')
+      socket.removeEventListener('message', captureAccessRequest)
+      await until('document.querySelector(".login [role=alert]")?.textContent.includes("Could not verify admin access")')
+      await click('.login .button-primary')
+      await until('!!document.querySelector(".shell")')
+      assert.equal(await evaluate('document.documentElement.lang'), 'en')
+      await click('.logout')
+      await until(`!!${element(form)}`)
+      assert.equal(await evaluate('!!document.querySelector(".shell")'), false)
+      console.log('✓ Local admin login, access denial, session retry, shell, direct create and locale at 320–1280px.')
+    }
+    assert.deepEqual(exceptions, [])
   } finally {
     socket?.close()
     if (browser.pid && browser.exitCode === null) {

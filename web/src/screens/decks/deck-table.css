@@ -1,4 +1,5 @@
 .table-scroll { overflow: auto; }
+.table-scroll a { white-space: nowrap; }
 .table-scroll:focus-visible { outline-offset: -3px; }
 th, td { padding: 12px 20px; border-top: 1px solid var(--divider); vertical-align: middle; }
 thead th { background: var(--neutral); font-size: 12px; color: var(--muted); white-space: nowrap; }

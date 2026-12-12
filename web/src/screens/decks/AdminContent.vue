@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { FormSubmitEvent } from '@nuxt/ui'
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AdminImage from '../../components/AdminImage.vue'
@@ -10,6 +11,7 @@ import CardManager from '../cards/CardManager.vue'
 import ContentStatusMenu from '../cards/ContentStatusMenu.vue'
 import OverviewScreen from '../overview/OverviewScreen.vue'
 import type { DeckDetail, DeckForm, DeckList, DeckStatus, Overview, SavedDeck } from '../../utils/deckContent.ts'
+import { deckSchema } from '../../utils/formValidation.ts'
 import DeckTable from './DeckTable.vue'
 import DeckFields from './DeckFields.vue'
 
@@ -43,6 +45,7 @@ const emptyForm = (): DeckForm => ({
   title: '', title_en: '', description: '', description_en: '', level_id: '', topic_id: '',
 })
 const form = ref(emptyForm())
+const schema = computed(() => deckSchema((key, limit) => t('validation.' + key, { limit })))
 const editor = ref<'create' | 'edit'>()
 const listTitle = ref<HTMLElement>()
 const detailTitle = ref<HTMLElement>()
@@ -54,6 +57,7 @@ const editorCatalogs = computed(() => editor.value === 'create' ? catalogs.value
 const deck = computed(() => detail.value?.deck)
 const level = computed(() => detail.value?.levels.find(level => level.id === deck.value?.level_id))
 const topic = computed(() => detail.value?.topics.find(topic => topic.id === deck.value?.topic_id))
+const deckDescription = computed(() => (locale.value === 'en' && deck.value?.description_en) || deck.value?.description)
 
 watch(detailTitle, title => {
   if (document.activeElement?.id === 'main') title?.focus()
@@ -227,7 +231,7 @@ watch([view, request, refresh], async ([route, filter], previous, onCleanup) => 
 
 onUnmounted(() => { saveGeneration++ })
 
-async function save() {
+async function save({ data }: FormSubmitEvent<DeckForm>) {
   const creating = editor.value === 'create'
   if (!editor.value || saving.value || conflicted.value ||
     (creating ? !catalogs.value : loading.value || !!loadError.value || !deck.value)) return
@@ -235,20 +239,16 @@ async function save() {
   const version = editVersion
   const id = deck.value?.id
   const fields = {
-    p_title: form.value.title.trim(),
-    p_title_en: form.value.title_en.trim(),
-    p_description: form.value.description.trim(),
-    p_description_en: form.value.description_en.trim(),
-    p_level_id: form.value.level_id || null,
-    p_topic_id: form.value.topic_id || null,
+    p_title: data.title,
+    p_title_en: data.title_en,
+    p_description: data.description,
+    p_description_en: data.description_en,
+    p_level_id: data.level_id,
+    p_topic_id: data.topic_id || null,
   }
   saved.value = false
   saveError.value = ''
   imageError.value = ''
-  if (!fields.p_title || !fields.p_level_id) {
-    saveError.value = 'invalid'
-    return
-  }
   saving.value = true
   try {
     const coverId = await uploadImage(cover.value)
@@ -299,7 +299,7 @@ async function save() {
         <section class="panel" aria-labelledby="recent-title">
           <div class="actions section-head">
             <h2 id="recent-title">{{ t('content.recent') }}</h2>
-            <UButton to="#decks" color="neutral" variant="outline" class="button-row">
+            <UButton to="#decks" color="neutral" variant="outline" class="button-outline">
               {{ t('content.viewAll') }} <span aria-hidden="true">→</span>
             </UButton>
           </div>
@@ -321,16 +321,17 @@ async function save() {
       <section class="panel" :aria-label="t('content.decks')">
         <form class="toolbar" role="search" @submit.prevent>
           <UInput type="search" class="deck-search" :model-value="request.p_query" :aria-label="t('content.search')"
+            :ui="{ base: 'admin-input' }"
             :placeholder="t('content.searchHint')" @update:model-value="changeFilter('p_query', String($event ?? ''))" />
-          <USelect :model-value="request.p_status || 'all'" :aria-label="t('content.status')"
+          <USelect class="admin-input" :model-value="request.p_status || 'all'" :aria-label="t('content.status')"
             :items="[{ value: 'all', label: t('content.allStatuses') },
               ...statuses.map(value => ({ value, label: t('content.statuses.' + value) }))]"
             @update:model-value="changeFilter('p_status', $event === 'all' ? '' : $event)" />
-          <USelect :model-value="request.p_level_id || 'all'" :aria-label="t('content.level_id')" :disabled="!catalogs"
+          <USelect class="admin-input" :model-value="request.p_level_id || 'all'" :aria-label="t('content.level_id')" :disabled="!catalogs"
             :items="[{ value: 'all', label: t('content.allLevels') },
               ...(catalogs?.levels ?? []).map(level => ({ value: level.id, label: level.name }))]"
             @update:model-value="changeFilter('p_level_id', $event === 'all' ? '' : $event)" />
-          <USelect :model-value="request.p_topic_id || 'all'" :aria-label="t('content.topic_id')" :disabled="!catalogs"
+          <USelect class="admin-input" :model-value="request.p_topic_id || 'all'" :aria-label="t('content.topic_id')" :disabled="!catalogs"
             :items="[{ value: 'all', label: t('content.allTopics') },
               ...(catalogs?.topics ?? []).map(topic => ({
                 value: topic.id, label: locale === 'en' ? topic.name_en || topic.name : topic.name,
@@ -366,24 +367,23 @@ async function save() {
         <template #summary="{ busy, statusBlocked, statusError, openPreview, changeStatus }">
           <header class="deck-heading">
             <h1 ref="detailTitle" tabindex="-1">{{ locale === 'en' ? deck.title_en || deck.title : deck.title }}</h1>
-            <div class="deck-meta">
-              <span v-if="level">{{ level.name }}</span>
-              <span v-if="topic">{{ locale === 'en' ? topic.name_en || topic.name : topic.name }}</span>
+            <p class="deck-meta">
+              {{ [level?.name, locale === 'en' ? topic?.name_en || topic?.name : topic?.name].filter(Boolean).join(' · ') }}
               <UBadge color="neutral" variant="soft" class="status-badge" :class="deck.status">
                 {{ t('content.statuses.' + deck.status) }}
               </UBadge>
-            </div>
+            </p>
           </header>
           <section class="deck-detail">
-            <div v-if="deck.cover_asset_id || deck.description || (locale === 'en' && deck.description_en)" class="deck-summary">
+            <div v-if="deck.cover_asset_id || deckDescription" class="deck-summary">
               <AdminImage v-if="deck.cover_asset_id" :source="deck.cover_asset_id" :label="t('media.cover')" @auth-error="handleAuth" />
-              <p>{{ locale === 'en' ? deck.description_en || deck.description : deck.description }}</p>
+              <p v-if="deckDescription">{{ deckDescription }}</p>
             </div>
-            <div class="deck-meta">
-              <UButton type="button" color="neutral" variant="soft" :disabled="busy" @click="openPreview($event)">
+            <div class="actions">
+              <UButton type="button" color="neutral" variant="soft" class="button-soft" :disabled="busy" @click="openPreview($event)">
                 {{ t('cards.previewDeck') }}
               </UButton>
-              <UButton type="button" color="neutral" variant="outline" :disabled="busy" @click="openEdit($event)">
+              <UButton type="button" color="neutral" variant="outline" class="button-outline" :disabled="busy" @click="openEdit($event)">
                 {{ t('content.edit') }}
               </UButton>
               <UButton v-if="deck.status === 'draft'" type="button" class="button-primary" :disabled="statusBlocked"
@@ -405,10 +405,11 @@ async function save() {
       </template>
     </div>
     <UModal :open="!!editor" :title="t(editor === 'edit' ? 'content.edit' : 'content.create')" :dismissible="!saving"
-      :close="!saving" :content="{ onCloseAutoFocus: restoreEditorFocus }"
+      :close="!saving && { 'aria-label': t('close') }" :content="{ onCloseAutoFocus: restoreEditorFocus }"
+      :ui="{ overlay: 'admin-dialog-overlay' }"
       class="admin-dialog" @update:open="closeEditor">
       <template #body>
-        <UForm v-if="editorCatalogs" :state="form" @submit="save">
+        <UForm v-if="editorCatalogs" :state="form" :schema="schema" novalidate @submit="save">
           <DeckFields v-model="form" v-model:cover="cover" :levels="editorCatalogs.levels" :topics="editorCatalogs.topics"
             :saved-cover="editor === 'edit' ? deck?.cover_asset_id : undefined"
             :disabled="saving || (editor === 'edit' && loading)" @auth-error="handleAuth" />
@@ -419,7 +420,7 @@ async function save() {
             <UButton v-if="conflicted" type="button" color="neutral" variant="outline" :loading="loading" @click="refresh++">
               {{ t('content.reload') }}
             </UButton>
-            <UButton type="button" color="neutral" variant="outline" class="button-row" :disabled="saving" @click="closeEditor(false)">
+            <UButton type="button" color="neutral" variant="outline" class="button-outline" :disabled="saving" @click="closeEditor(false)">
               {{ t('lifecycle.cancel') }}
             </UButton>
             <UButton type="submit" class="button-primary" :loading="saving"
@@ -433,7 +434,7 @@ async function save() {
           <p v-else role="status">{{ t('content.loading') }}</p>
           <div class="admin-dialog-actions">
             <UButton v-if="catalogError" type="button" variant="ghost" @click="catalogRefresh++">{{ t('retry') }}</UButton>
-            <UButton type="button" color="neutral" variant="outline" @click="closeEditor(false)">{{ t('lifecycle.cancel') }}</UButton>
+            <UButton type="button" color="neutral" variant="outline" class="button-outline" @click="closeEditor(false)">{{ t('lifecycle.cancel') }}</UButton>
           </div>
         </template>
       </template>

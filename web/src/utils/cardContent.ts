@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import type { DeckStatus } from './deckContent.ts'
 
 export const cardFields = [
@@ -36,19 +37,27 @@ export function fieldLimit(field: CardField) {
   return field === 'front_text' || field === 'reading' ? 500 : 2000
 }
 
+const cardSchema = z.object({
+  content: z.object(Object.fromEntries(cardFields.map(field => [
+    field, z.string().trim().max(fieldLimit(field), 'tooLong'),
+  ]))),
+  kind: z.enum(['vocabulary', 'general'], 'invalid'),
+  images: z.object({ front: z.boolean(), back: z.boolean() }).optional(),
+}).superRefine(({ content, kind, images }, ctx) => {
+  if (!content.front_text && (kind === 'vocabulary' || !images?.front)) {
+    ctx.addIssue({ code: 'custom', path: ['content', 'front_text'], message: 'frontRequired' })
+  }
+  if (!content.back_text && !content.back_text_en && (kind === 'vocabulary' || !images?.back)) {
+    ctx.addIssue({ code: 'custom', path: ['content', 'back_text'], message: 'answerRequired' })
+  }
+  if (kind === 'vocabulary' && /\p{Script=Han}/u.test(content.front_text) && !content.reading) {
+    ctx.addIssue({ code: 'custom', path: ['content', 'reading'], message: 'readingRequired' })
+  }
+})
+
 export function validateCard(content: CardForm, kind: CardKind, images?: { front: boolean; back: boolean }) {
-  for (const field of cardFields) {
-    if ([...content[field].trim()].length > fieldLimit(field)) return { field, message: 'tooLong' } as const
-  }
-  if (!content.front_text.trim() && (kind === 'vocabulary' || !images?.front)) {
-    return { field: 'front_text', message: 'frontRequired' } as const
-  }
-  if (!content.back_text.trim() && !content.back_text_en.trim() && (kind === 'vocabulary' || !images?.back)) {
-    return { field: 'back_text', message: 'answerRequired' } as const
-  }
-  if (kind === 'vocabulary' && /\p{Script=Han}/u.test(content.front_text) && !content.reading.trim()) {
-    return { field: 'reading', message: 'readingRequired' } as const
-  }
+  const issue = cardSchema.safeParse({ content, kind, images }).error?.issues[0]
+  if (issue) return { field: issue.path[1] as CardField | undefined, message: issue.message }
 }
 
 export function previewText(content: CardText, field: 'back_text' | 'example_translation' | 'content_note', locale: PreviewLocale) {

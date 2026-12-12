@@ -1,5 +1,5 @@
 update public.account_access
 set role = 'admin'
-where user_id = 'eb59a5de-78f0-4dd0-9cc5-8e51876188d4'
+where user_id = '4c671d9e-e91a-4c61-aee5-657171469dce'
   and status = 'active'
 returning user_id, role, status;

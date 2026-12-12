@@ -1,4 +1,5 @@
-.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, .65fr); align-items: center; overflow: hidden; min-height: 250px; background: var(--surface); border-radius: 20px; padding: 32px clamp(24px, 4vw, 44px); gap: 24px; margin-bottom: 24px; }
+.hero { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, .65fr); align-items: center; overflow: hidden; min-height: 250px; background: var(--surface); border-radius: 20px; padding: 32px clamp(24px, 4vw, 44px); gap: 24px; margin-bottom: 24px; }
+.hero > :first-child { position: relative; z-index: 1; }
 .hero p { max-width: 38ch; margin: 12px 0 20px; }
 
 @media (max-width: 560px) {

@@ -35,6 +35,7 @@ const editor = ref<{ card?: Card; version: number }>()
 const kind = ref<CardKind>('vocabulary')
 const fields = ref(cardForm())
 const draftPreview = ref(false)
+const pairedFields = ['front_text', 'reading', 'example_text', 'example_reading']
 const savedPreview = ref<string>()
 const reviewing = ref(false)
 const previewRows = ref<Card[]>([])
@@ -376,24 +377,24 @@ function publish() {
               </td>
               <td>
                 <div class="row-actions">
-                  <UButton type="button" color="neutral" variant="outline" :aria-label="t('cards.upAt', { position: index + 1 })"
+                  <UButton type="button" color="neutral" variant="outline" class="button-row move-button" :aria-label="t('cards.upAt', { position: index + 1 })"
                     :disabled="statusBlocked || !editableDeck || !canEditCard(card) || editableRows[0]?.id === card.id"
                     @click="move(card, -1)">↑</UButton>
-                  <UButton type="button" color="neutral" variant="outline" :aria-label="t('cards.downAt', { position: index + 1 })"
+                  <UButton type="button" color="neutral" variant="outline" class="button-row move-button" :aria-label="t('cards.downAt', { position: index + 1 })"
                     :disabled="statusBlocked || !editableDeck || !canEditCard(card) || editableRows.at(-1)?.id === card.id"
                     @click="move(card, 1)">↓</UButton>
                 </div>
               </td>
               <td>
                 <div class="row-actions">
-                  <UButton type="button" color="neutral" variant="outline" :aria-label="t('cards.previewAt', { position: index + 1 })"
-                    :disabled="busy" @click="openPreview($event, card.id)">{{ t('cards.previewCard') }}</UButton>
-                  <UButton v-if="editableDeck && canEditCard(card)" type="button" color="neutral" variant="outline"
+                  <UButton type="button" color="neutral" variant="outline" class="button-row" :aria-label="t('cards.previewAt', { position: index + 1 })"
+                    :disabled="busy" @click="openPreview($event, card.id)">{{ t('cards.previewRow') }}</UButton>
+                  <UButton v-if="editableDeck && canEditCard(card)" type="button" color="neutral" variant="outline" class="button-row"
                     :aria-label="t('cards.editAt', { position: index + 1 })" :disabled="statusBlocked"
-                    @click="openEditor($event, card)">{{ t('cards.edit') }}</UButton>
-                  <UButton v-if="canApproveCard(card)" type="button" color="neutral" variant="outline"
+                    @click="openEditor($event, card)">{{ t('cards.editRow') }}</UButton>
+                  <UButton v-if="canApproveCard(card)" type="button" color="neutral" variant="outline" class="button-row"
                     :aria-label="t('cards.reviewCardAt', { position: index + 1 })" :disabled="statusBlocked"
-                    @click="openPreview($event, card.id, true)">{{ t('cards.reviewCard') }}</UButton>
+                    @click="openPreview($event, card.id, true)">{{ t('cards.reviewRow') }}</UButton>
                   <ContentStatusMenu v-if="editableDeck" kind="card" :status="card.status" :position="index + 1"
                     :disabled="statusBlocked" :error="statusError" :commit="(status, reason) => changeStatus(status, reason, card)"
                     @focus-fallback="heading?.focus()" />
@@ -406,28 +407,30 @@ function publish() {
     </template>
   </section>
 
-  <UModal :open="!!editor" :title="t(editor?.card ? 'cards.edit' : 'cards.add')" :dismissible="!saving" :close="!saving"
+  <UModal :open="!!editor" :title="t(editor?.card ? 'cards.edit' : 'cards.add')" :dismissible="!saving"
+    :close="!saving && { 'aria-label': t('close') }" :ui="{ overlay: 'admin-dialog-overlay' }"
     :content="{ onCloseAutoFocus: returnFocus }" class="admin-dialog" @update:open="open => { if (!open) closeEditor() }">
     <template #body>
       <form v-if="editor" class="dialog-section" @submit.prevent="save">
         <fieldset class="fields" :disabled="busy">
-          <label>{{ t('cards.kind') }}
-            <select v-model="kind" :disabled="editor.card?.has_current_revision">
+          <label class="full">{{ t('cards.kind') }}
+            <select v-model="kind" class="admin-input" :disabled="editor.card?.has_current_revision">
               <option value="vocabulary">{{ t('cards.vocabulary') }}</option>
               <option value="general">{{ t('cards.general') }}</option>
             </select>
           </label>
-          <label v-for="field in cardFields" :key="field">
+          <label v-for="field in cardFields" :key="field" :class="{ full: !pairedFields.includes(field) }">
             {{ t('cards.' + field) }}
-            <textarea v-model="fields[field]" :rows="fieldLimit(field) === 500 ? 2 : 3"
+            <UTextarea v-model="fields[field]" :name="field" :rows="pairedFields.includes(field) ? 1 : 2"
+              :ui="{ base: pairedFields.includes(field) ? 'admin-input compact-textarea' : 'admin-input' }"
               :lang="field.endsWith('_en') ? 'en' : ['back_text', 'example_translation', 'content_note'].includes(field) ? 'vi' : field !== 'front_text' || kind === 'vocabulary' ? 'ja' : undefined"
               :aria-invalid="errorField === field || undefined" :aria-describedby="errorField === field ? 'card-error' : undefined" />
           </label>
-          <ImageField v-model="frontChoice" :saved="editor.card?.front_asset_id" :label="t('media.front')" @auth-error="handleAuth" />
-          <ImageField v-model="backChoice" :saved="editor.card?.back_asset_id" :label="t('media.back')" @auth-error="handleAuth" />
+          <ImageField v-model="frontChoice" class="full" :saved="editor.card?.front_asset_id" :label="t('media.front')" @auth-error="handleAuth" />
+          <ImageField v-model="backChoice" class="full" :saved="editor.card?.back_asset_id" :label="t('media.back')" @auth-error="handleAuth" />
         </fieldset>
         <div>
-          <UButton type="button" color="neutral" variant="soft" :aria-expanded="draftPreview"
+          <UButton type="button" color="neutral" variant="soft" class="button-soft" :aria-expanded="draftPreview"
             aria-controls="draft-card-preview" @click="draftPreview = !draftPreview">
             {{ t(draftPreview ? 'cards.hidePreview' : 'cards.previewDraft') }}
           </UButton>
@@ -445,7 +448,7 @@ function publish() {
           </UButton>
           <UButton v-if="error === 'editorConflict' && latestEditableCard"
             type="button" variant="outline" :disabled="busy" @click="openLatestCard">{{ t('cards.openLatest') }}</UButton>
-          <UButton type="button" color="neutral" variant="outline" :disabled="saving" @click="closeEditor">{{ t('lifecycle.cancel') }}</UButton>
+          <UButton type="button" color="neutral" variant="outline" class="button-outline" :disabled="saving" @click="closeEditor">{{ t('lifecycle.cancel') }}</UButton>
           <UButton type="submit" class="button-primary" :loading="saving"
             :disabled="busy || conflict || loadError || !editableDeck || error === 'editorConflict'">
             {{ t('cards.saveDraft') }}
@@ -457,22 +460,24 @@ function publish() {
 
   <UModal :open="!!savedPreview"
     :title="t(savedPreview === 'deck' ? (reviewing ? 'cards.publishDeckAction' : 'cards.previewDeck') : (reviewing ? 'cards.reviewCard' : 'cards.previewCard'))"
-    :dismissible="!saving" :close="!saving" :content="{ onCloseAutoFocus: returnFocus }"
+    :dismissible="!saving" :close="!saving && { 'aria-label': t('close') }" :content="{ onCloseAutoFocus: returnFocus }"
+    :ui="{ overlay: 'admin-dialog-overlay' }"
     class="admin-dialog" @update:open="open => { if (!open) closePreview() }">
     <template #body>
       <div class="dialog-section">
         <p v-if="publishingDeck && previewRows.length">{{ t('cards.publishSet', { count: previewRows.length }) }}</p>
         <p v-if="publishingCard">{{ t('cards.publishRevision') }}</p>
         <p v-if="(publishingDeck || publishingCard) && incompleteTranslations">{{ t('cards.incompleteTranslations') }}</p>
-        <AdminImage v-if="savedPreview === 'deck' && previewCover" :source="previewCover"
-          :label="t('media.cover')" @auth-error="handleAuth" />
+        <div v-if="savedPreview === 'deck' && previewCover" class="preview-cover">
+          <AdminImage :source="previewCover" :label="t('media.cover')" @auth-error="handleAuth" />
+        </div>
         <p v-if="!previewCard">{{ t('cards.emptyPreview') }}</p>
         <template v-else>
           <label v-if="savedPreview === 'deck' && previewRows.length > 1">
             {{ t('cards.choosePreview') }}
-            <select :value="previewIndex" :disabled="busy" @change="changePreview(Number(($event.target as HTMLSelectElement).value))">
+            <select class="admin-input" :value="previewIndex" :disabled="busy" @change="changePreview(Number(($event.target as HTMLSelectElement).value))">
               <option v-for="(card, index) in previewRows" :key="card.id" :value="index">
-                {{ index + 1 }}. {{ card.content.front_text || t(card.front_asset_id ? 'cards.imageCard' : 'cards.emptyFront') }}
+                {{ index + 1 }}. {{ card.content.front_text || t(card.front_asset_id ? 'cards.imageCard' : 'cards.emptyFront') }} · {{ t(card.status === 'active' ? 'cards.active' : 'content.statuses.' + card.status) }}
               </option>
             </select>
           </label>
@@ -486,7 +491,7 @@ function publish() {
           <UButton v-if="loadError || conflict" type="button" variant="outline" :disabled="busy" @click="reload">
             {{ t(loadError ? 'retry' : 'content.reload') }}
           </UButton>
-          <UButton type="button" color="neutral" variant="outline" :disabled="saving" @click="closePreview">
+          <UButton type="button" color="neutral" variant="outline" class="button-outline" :disabled="saving" @click="closePreview">
             {{ t(reviewing ? 'lifecycle.cancel' : 'cards.closePreview') }}
           </UButton>
           <UButton v-if="(publishingDeck || publishingCard) && previewCard" type="button" class="button-primary"

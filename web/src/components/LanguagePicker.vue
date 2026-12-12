@@ -7,7 +7,7 @@ const { locale, t } = useI18n()
 <template>
   <label class="language-picker">
     <span>{{ t('language') }}</span>
-    <select v-model="locale">
+    <select v-model="locale" class="admin-input">
       <option value="vi" lang="vi">Tiếng Việt</option>
       <option value="en" lang="en">English</option>
     </select>
@@ -19,12 +19,6 @@ const { locale, t } = useI18n()
 .language-picker select {
   appearance: auto;
   max-width: 100%;
-  min-height: 32px;
-  padding-inline: 8px;
-  border: 1px solid var(--input-border);
-  border-radius: 8px;
-  background: var(--canvas);
-  color: var(--ink);
   font: inherit;
 }
 </style>

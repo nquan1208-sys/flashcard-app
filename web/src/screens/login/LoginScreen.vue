@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { reactive } from 'vue'
+import type { FormSubmitEvent } from '@nuxt/ui'
+import { computed, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AdminBrand from '../../components/AdminBrand.vue'
 import FlashcardArt from '../../components/FlashcardArt.vue'
 import LanguagePicker from '../../components/LanguagePicker.vue'
+import { loginSchema } from '../../utils/formValidation.ts'
 
-defineProps<{
+const props = defineProps<{
   page: 'loading' | 'login' | 'retry'
   message: string
   busy: boolean
@@ -19,11 +21,13 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const form = reactive({ email: '', password: '' })
+const schema = computed(() => loginSchema(key => t('validation.' + key)))
+const fieldUi = { container: 'mt-[6px]' }
 
-function submit() {
-  const password = form.password
+function submit({ data }: FormSubmitEvent<typeof form>) {
+  if (props.busy) return
   form.password = ''
-  emit('signIn', form.email.trim(), password)
+  emit('signIn', data.email, data.password)
 }
 </script>
 
@@ -40,12 +44,12 @@ function submit() {
         <UButton class="button-primary" block @click="emit('retry')">{{ t('retry') }}</UButton>
         <UButton color="neutral" variant="ghost" block @click="emit('signOut')">{{ t('signOut') }}</UButton>
       </div>
-      <UForm v-else :state="form" class="login-feedback" @submit="submit">
-        <UFormField :label="t('email')" name="email" required>
-          <UInput v-model="form.email" name="email" type="email" autocomplete="username" required class="w-full" size="lg" />
+      <UForm v-else :state="form" :schema="schema" novalidate class="login-feedback" @submit="submit">
+        <UFormField :label="t('email')" name="email" required :ui="fieldUi">
+          <UInput v-model="form.email" name="email" type="email" autocomplete="username" required class="w-full" :ui="{ base: 'admin-input' }" />
         </UFormField>
-        <UFormField :label="t('password')" name="password" required>
-          <UInput v-model="form.password" name="password" type="password" autocomplete="current-password" required class="w-full" size="lg" />
+        <UFormField :label="t('password')" name="password" required :ui="fieldUi">
+          <UInput v-model="form.password" name="password" type="password" autocomplete="current-password" required class="w-full" :ui="{ base: 'admin-input' }" />
         </UFormField>
         <p v-if="message" class="form-error" role="alert">{{ message }}</p>
         <UButton type="submit" :loading="busy" :disabled="busy" class="button-primary" block>{{ t('signIn') }}</UButton>

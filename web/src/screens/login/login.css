@@ -3,20 +3,20 @@
   margin: clamp(24px, 11vh, 110px) auto 24px;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  border-radius: 20px;
+  border-radius: var(--panel-radius);
   overflow: hidden;
   border: 1px solid var(--divider);
   background: var(--canvas);
 }
 .login-main { padding: clamp(24px, 5vw, 52px); min-width: 0; }
-.login-main .language-picker { margin-top: 16px; }
 .login h1 { font-size: 36px; margin: 32px 0 8px; }
 .login-feedback { display: grid; gap: 16px; margin-top: 22px; }
 .login-side { background: var(--surface); padding: 36px; display: grid; align-content: center; justify-items: center; gap: 24px; text-align: center; }
 .login-side :deep(.hero-art) { width: min(100%, 300px); }
 .login-side :deep(.hero-art::before) { inset: -9% 0; }
 .login-side h2 { max-width: 16ch; }
-.login-feedback :deep(input) { min-height: 42px; border-radius: 10px; }
+.login-feedback :deep([data-slot="label"]) { font-size: 13px; font-weight: 700; line-height: 1.6; }
+.login-feedback :deep(input) { font-size: 14px; font-weight: 500; line-height: 1.6; }
 
 @media (max-width: 560px) {
   .login { grid-template-columns: 1fr; }

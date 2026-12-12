@@ -54,6 +54,7 @@ const editorCatalogs = computed(() => editor.value === 'create' ? catalogs.value
 const deck = computed(() => detail.value?.deck)
 const level = computed(() => detail.value?.levels.find(level => level.id === deck.value?.level_id))
 const topic = computed(() => detail.value?.topics.find(topic => topic.id === deck.value?.topic_id))
+const deckDescription = computed(() => (locale.value === 'en' && deck.value?.description_en) || deck.value?.description)
 
 watch(detailTitle, title => {
   if (document.activeElement?.id === 'main') title?.focus()
@@ -299,7 +300,7 @@ async function save() {
         <section class="panel" aria-labelledby="recent-title">
           <div class="actions section-head">
             <h2 id="recent-title">{{ t('content.recent') }}</h2>
-            <UButton to="#decks" color="neutral" variant="outline" class="button-row">
+            <UButton to="#decks" color="neutral" variant="outline" class="button-outline">
               {{ t('content.viewAll') }} <span aria-hidden="true">→</span>
             </UButton>
           </div>
@@ -321,16 +322,17 @@ async function save() {
       <section class="panel" :aria-label="t('content.decks')">
         <form class="toolbar" role="search" @submit.prevent>
           <UInput type="search" class="deck-search" :model-value="request.p_query" :aria-label="t('content.search')"
+            :ui="{ base: 'admin-input' }"
             :placeholder="t('content.searchHint')" @update:model-value="changeFilter('p_query', String($event ?? ''))" />
-          <USelect :model-value="request.p_status || 'all'" :aria-label="t('content.status')"
+          <USelect class="admin-input" :model-value="request.p_status || 'all'" :aria-label="t('content.status')"
             :items="[{ value: 'all', label: t('content.allStatuses') },
               ...statuses.map(value => ({ value, label: t('content.statuses.' + value) }))]"
             @update:model-value="changeFilter('p_status', $event === 'all' ? '' : $event)" />
-          <USelect :model-value="request.p_level_id || 'all'" :aria-label="t('content.level_id')" :disabled="!catalogs"
+          <USelect class="admin-input" :model-value="request.p_level_id || 'all'" :aria-label="t('content.level_id')" :disabled="!catalogs"
             :items="[{ value: 'all', label: t('content.allLevels') },
               ...(catalogs?.levels ?? []).map(level => ({ value: level.id, label: level.name }))]"
             @update:model-value="changeFilter('p_level_id', $event === 'all' ? '' : $event)" />
-          <USelect :model-value="request.p_topic_id || 'all'" :aria-label="t('content.topic_id')" :disabled="!catalogs"
+          <USelect class="admin-input" :model-value="request.p_topic_id || 'all'" :aria-label="t('content.topic_id')" :disabled="!catalogs"
             :items="[{ value: 'all', label: t('content.allTopics') },
               ...(catalogs?.topics ?? []).map(topic => ({
                 value: topic.id, label: locale === 'en' ? topic.name_en || topic.name : topic.name,
@@ -366,24 +368,23 @@ async function save() {
         <template #summary="{ busy, statusBlocked, statusError, openPreview, changeStatus }">
           <header class="deck-heading">
             <h1 ref="detailTitle" tabindex="-1">{{ locale === 'en' ? deck.title_en || deck.title : deck.title }}</h1>
-            <div class="deck-meta">
-              <span v-if="level">{{ level.name }}</span>
-              <span v-if="topic">{{ locale === 'en' ? topic.name_en || topic.name : topic.name }}</span>
+            <p class="deck-meta">
+              {{ [level?.name, locale === 'en' ? topic?.name_en || topic?.name : topic?.name].filter(Boolean).join(' · ') }}
               <UBadge color="neutral" variant="soft" class="status-badge" :class="deck.status">
                 {{ t('content.statuses.' + deck.status) }}
               </UBadge>
-            </div>
+            </p>
           </header>
           <section class="deck-detail">
-            <div v-if="deck.cover_asset_id || deck.description || (locale === 'en' && deck.description_en)" class="deck-summary">
+            <div v-if="deck.cover_asset_id || deckDescription" class="deck-summary">
               <AdminImage v-if="deck.cover_asset_id" :source="deck.cover_asset_id" :label="t('media.cover')" @auth-error="handleAuth" />
-              <p>{{ locale === 'en' ? deck.description_en || deck.description : deck.description }}</p>
+              <p v-if="deckDescription">{{ deckDescription }}</p>
             </div>
-            <div class="deck-meta">
-              <UButton type="button" color="neutral" variant="soft" :disabled="busy" @click="openPreview($event)">
+            <div class="actions">
+              <UButton type="button" color="neutral" variant="soft" class="button-soft" :disabled="busy" @click="openPreview($event)">
                 {{ t('cards.previewDeck') }}
               </UButton>
-              <UButton type="button" color="neutral" variant="outline" :disabled="busy" @click="openEdit($event)">
+              <UButton type="button" color="neutral" variant="outline" class="button-outline" :disabled="busy" @click="openEdit($event)">
                 {{ t('content.edit') }}
               </UButton>
               <UButton v-if="deck.status === 'draft'" type="button" class="button-primary" :disabled="statusBlocked"
@@ -405,7 +406,8 @@ async function save() {
       </template>
     </div>
     <UModal :open="!!editor" :title="t(editor === 'edit' ? 'content.edit' : 'content.create')" :dismissible="!saving"
-      :close="!saving" :content="{ onCloseAutoFocus: restoreEditorFocus }"
+      :close="!saving && { 'aria-label': t('close') }" :content="{ onCloseAutoFocus: restoreEditorFocus }"
+      :ui="{ overlay: 'admin-dialog-overlay' }"
       class="admin-dialog" @update:open="closeEditor">
       <template #body>
         <UForm v-if="editorCatalogs" :state="form" @submit="save">
@@ -419,7 +421,7 @@ async function save() {
             <UButton v-if="conflicted" type="button" color="neutral" variant="outline" :loading="loading" @click="refresh++">
               {{ t('content.reload') }}
             </UButton>
-            <UButton type="button" color="neutral" variant="outline" class="button-row" :disabled="saving" @click="closeEditor(false)">
+            <UButton type="button" color="neutral" variant="outline" class="button-outline" :disabled="saving" @click="closeEditor(false)">
               {{ t('lifecycle.cancel') }}
             </UButton>
             <UButton type="submit" class="button-primary" :loading="saving"
@@ -433,7 +435,7 @@ async function save() {
           <p v-else role="status">{{ t('content.loading') }}</p>
           <div class="admin-dialog-actions">
             <UButton v-if="catalogError" type="button" variant="ghost" @click="catalogRefresh++">{{ t('retry') }}</UButton>
-            <UButton type="button" color="neutral" variant="outline" @click="closeEditor(false)">{{ t('lifecycle.cancel') }}</UButton>
+            <UButton type="button" color="neutral" variant="outline" class="button-outline" @click="closeEditor(false)">{{ t('lifecycle.cancel') }}</UButton>
           </div>
         </template>
       </template>

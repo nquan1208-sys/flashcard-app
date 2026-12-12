@@ -25,8 +25,10 @@ h1 { font-size: clamp(30px, 4vw, 48px); }
 h2 { font-size: 24px; }
 p { color: var(--muted); }
 :focus-visible { outline: 3px solid var(--brown); outline-offset: 3px; }
-.button-primary, .button-row {
+.button-primary, .button-outline, .button-soft, .button-row {
   position: relative;
+  justify-content: center;
+  gap: 8px;
   min-height: 42px;
   border-radius: 999px;
   padding: 8px 16px;
@@ -40,7 +42,17 @@ p { color: var(--muted); }
   border: 1px solid transparent;
 }
 .button-primary:hover:enabled { background: var(--peach-hover); }
-:is(.button-primary, .button-row):disabled { opacity: .5; }
+.button-outline, .button-row {
+  border: 1px solid var(--input-border);
+  background: var(--canvas);
+  box-shadow: none;
+  color: var(--ink);
+}
+.button-outline.button-danger { color: var(--danger); }
+.button-outline:hover, .button-row:hover { background: var(--neutral); }
+.button-soft { border: 1px solid var(--accent); background: var(--mint); color: var(--ink); }
+.button-soft:hover { background: #cceedd; }
+:is(.button-primary, .button-outline, .button-soft, .button-row):disabled { opacity: .5; }
 .button-row { min-height: 38px; white-space: nowrap; }
 .admin-input {
   width: 100%;
@@ -52,7 +64,11 @@ p { color: var(--muted); }
   background: var(--canvas);
   box-shadow: none;
   color: var(--body-text);
+  font-size: 14px;
+  font-weight: 500;
 }
+.admin-input[role="combobox"] { padding-inline-end: 34px; }
+textarea.admin-input { min-height: 74px; resize: vertical; }
 .admin-input[aria-invalid="true"] { border-color: var(--danger); }
 .form-error { padding: 10px 12px; border-radius: 10px; background: var(--danger-surface); color: var(--danger); font-size: 13px; font-weight: 650; }
 .admin-dialog {
@@ -62,8 +78,28 @@ p { color: var(--muted); }
   border: 1px solid var(--divider);
   border-radius: var(--panel-radius);
   background: var(--canvas);
+  box-shadow: 0 20px 25px #00211414, 0 8px 10px #0021140d;
 }
-.admin-dialog > [data-slot="body"] { min-height: 0; overflow: auto; }
+.admin-dialog-overlay { background: #00211465; }
+.admin-dialog > [data-slot="header"] {
+  position: relative;
+  display: grid;
+  align-content: center;
+  min-height: 66px;
+  padding: 24px 76px 0 24px;
+  border: 0;
+}
+.admin-dialog [data-slot="title"] { color: var(--ink); font-size: 24px; font-weight: 800; line-height: 1.2; letter-spacing: -.025em; }
+.admin-dialog [data-slot="close"] {
+  top: 24px;
+  right: 24px;
+  place-content: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--input-border);
+  border-radius: 50%;
+}
+.admin-dialog > [data-slot="body"] { min-height: 0; overflow: auto; padding: 14px 24px 24px; }
 .admin-dialog-actions { display: flex; justify-content: end; flex-wrap: wrap; gap: 8px; }
 .status-badge { border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 750; white-space: nowrap; background: var(--neutral); color: var(--muted); }
 .status-badge.published, .status-badge.active { background: var(--mint); color: var(--ink); }

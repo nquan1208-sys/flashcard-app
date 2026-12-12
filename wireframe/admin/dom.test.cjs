@@ -74,13 +74,18 @@ async function run() {
     const onPage = title => until('document.querySelector("#page-title")?.innerText === ' + JSON.stringify(title))
     const route = hash => evaluate('location.hash = ' + JSON.stringify(hash))
     const size = width => send('Emulation.setDeviceMetricsOverride', { width, height: 850, deviceScaleFactor: 1, mobile: false })
-    const dtFile = async invalid => evaluate(`(async () => {
+    const widths = [1280, 1050, 800, 560, 320]
+    const style = (selector, property) => evaluate(`getComputedStyle(${element(selector)})[${JSON.stringify(property)}]`)
+    const dtFile = async (invalid, selector = '#dialog input[type=file]', color = '#79d39d') => evaluate(`(async () => {
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = 2;
+      const context = canvas.getContext('2d');
+      context.fillStyle = ${JSON.stringify(color)};
+      context.fillRect(0, 0, 2, 2);
       const blob = ${invalid ? '"not an image"' : 'await new Promise(resolve => canvas.toBlob(resolve, "image/png"))'};
       const transfer = new DataTransfer();
       transfer.items.add(new File([blob], 'example.png', { type: 'image/png' }));
-      const input = document.querySelector('#dialog input[type=file]');
+      const input = ${element(selector)};
       input.files = transfer.files;
       input.dispatchEvent(new Event('change', { bubbles: true }));
     })()`)
@@ -237,13 +242,18 @@ async function run() {
     await field('#audit-filters [name=to]', '2098-01-01')
     assert.match(await text('#results'), /Ngày kết thúc/)
 
-    for (const width of [1280, 768, 375, 320]) {
+    for (const width of widths) {
       await size(width)
       for (const [hash, title] of [['#overview', 'Tổng quan nội dung'], ['#decks', 'Bộ thẻ chính thức'], ['#deck/n5', 'N5 · Một ngày ở trường'], ['#users', 'Người dùng'], ['#audit', 'Nhật ký quản trị']]) {
         await route(hash)
         await onPage(title)
         assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'), false, width + 'px overflow: ' + hash)
         assert.equal(await evaluate('[...document.querySelectorAll("main input, main select, main textarea")].some(e => !e.labels.length && !e.getAttribute("aria-label"))'), false)
+        if (hash === '#overview') {
+          assert.equal((await style('.stats', 'gridTemplateColumns')).split(' ').length, width <= 560 ? 2 : 4)
+          assert.equal(await style('.hero-art', 'display'), width <= 560 ? 'none' : 'grid')
+          assert.equal(await style('.stat dt span', 'display'), width <= 1050 ? 'none' : 'grid')
+        }
       }
       await route('#deck/n5')
       await onPage('N5 · Một ngày ở trường')
@@ -277,8 +287,18 @@ async function run() {
       const email = '[name=email]'
       const password = '[name=password]'
       const dialog = '[role=dialog]'
-      const widths = [1280, 1050, 800, 560, 320]
-      const style = (selector, property) => evaluate(`getComputedStyle(${element(selector)})[${JSON.stringify(property)}]`)
+      const count = selector => evaluate(`document.querySelectorAll(${JSON.stringify(selector)}).length`)
+      const headers = selector => evaluate(`[...document.querySelectorAll(${JSON.stringify(selector + ' thead th')})].map(th => th.textContent.trim())`)
+      const noDialogOverflow = async () => {
+        assert.equal(await evaluate(`${element(dialog)}.scrollWidth > ${element(dialog)}.clientWidth`), false)
+        const body = element(dialog + ' [data-slot=body]')
+        assert.equal(await evaluate(`${body}.scrollWidth > ${body}.clientWidth`), false)
+      }
+      const sameRow = (first, second) => evaluate(`${element(first)}.getBoundingClientRect().top === ${element(second)}.getBoundingClientRect().top`)
+      const dialogReady = async () => {
+        await until(`!!${element(dialog)} && ${element(dialog)}.contains(document.activeElement)`)
+        await evaluate('Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => {})))')
+      }
       const noPageOverflow = async width => {
         assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'), false, width + 'px page overflow')
       }
@@ -291,6 +311,37 @@ async function run() {
         await field(password, credentials.password)
         await submit(form)
       }
+      async function interceptResponse(path, check, requestStage = 'Response') {
+        const requests = []
+        const capture = event => {
+          const { method, params } = JSON.parse(event.data)
+          if (method !== 'Fetch.requestPaused') return
+          if (params.request.method === 'OPTIONS') {
+            void send(requestStage === 'Response' ? 'Fetch.continueResponse' : 'Fetch.continueRequest', { requestId: params.requestId })
+          }
+          else requests.push(params)
+        }
+        socket.addEventListener('message', capture)
+        await send('Fetch.enable', { patterns: [{ urlPattern: '*/rest/v1/' + path, requestStage }] })
+        try {
+          await check(async () => {
+            for (let attempt = 0; attempt < 100 && !requests.length; attempt++) await wait(40)
+            assert.ok(requests.length, 'Received response for ' + path)
+            return requests.shift()
+          })
+        } finally {
+          await send('Fetch.disable')
+          socket.removeEventListener('message', capture)
+        }
+      }
+      const failResponse = ({ requestId }, responseCode) => send('Fetch.fulfillRequest', {
+        requestId, responseCode,
+        responseHeaders: [
+          { name: 'access-control-allow-origin', value: url.origin },
+          { name: 'content-type', value: 'application/json' },
+        ],
+        body: Buffer.from(JSON.stringify({ message: 'Injected response for DOM test' })).toString('base64'),
+      })
 
       await until(`!!${element(form)}`)
       assert.deepEqual(await evaluate(`[${element(email)}.value, ${element(password)}.value]`), ['', ''])
@@ -327,6 +378,9 @@ async function run() {
       await until('!document.querySelector(".login button[type=submit]").disabled')
       await signIn(fixture.admin)
       await until('!!document.querySelector("tbody img") && document.querySelector("tbody img").naturalWidth > 0')
+      const coveredDeck = fixture.workflow ? '#deck/' + fixture.workflow.coveredDeck
+        : await evaluate('document.querySelector("tbody img").closest("tr").querySelector("a").hash')
+      await expectDeckColumns('vi')
       for (const width of widths) {
         await size(width)
         const desktop = width > 800
@@ -336,54 +390,330 @@ async function run() {
         assert.equal(await style('.identity', 'display'), desktop ? 'flex' : 'none')
         assert.equal(await style('[aria-current=page]', 'backgroundColor'), 'rgb(223, 246, 234)')
         assert.equal(await style('.admin-main', 'paddingTop'), desktop ? '32px' : '24px')
+        assert.equal(await style('.toolbar input[type=search]', 'minHeight'), '42px')
+        assert.equal(await style('.toolbar [role=combobox]', 'borderRadius'), '10px')
+        assert.equal(await style('.thumb', 'width'), '44px')
+        assert.equal(await style('.table-scroll', 'overflowX'), 'auto')
         await noPageOverflow(width)
+      }
+      async function expectDeckColumns(lang) {
+        assert.deepEqual(await headers('main'), lang === 'vi'
+          ? ['Bộ thẻ', 'Số thẻ', 'Trạng thái', 'Cập nhật', 'Thao tác']
+          : ['Deck', 'Cards', 'Status', 'Updated', 'Actions'])
       }
       await size(1280)
       await route('#overview')
       await until('document.activeElement.id === "main" && !!document.querySelector(".hero")')
+      await until('!!document.querySelector(".stats")')
       assert.ok((await text('.identity')).includes(fixture.admin.email))
+      assert.deepEqual(await evaluate('[...document.querySelectorAll(".stat dt")].map(dt => dt.firstChild.textContent.trim())'),
+        ['Bộ thẻ chính thức', 'Bộ đang nháp', 'Bộ đã xuất bản', 'Tổng số thẻ'])
+      assert.ok(await count('#recent-title') && await count('main tbody tr') <= 4)
+      assert.equal(await style('.hero', 'backgroundColor'), 'rgb(252, 240, 232)')
+      assert.equal(await style('.hero .button-primary', 'backgroundColor'), 'rgb(235, 149, 97)')
       await language('.topbar select', 'en')
       assert.equal(await evaluate('document.documentElement.lang'), 'en')
+      await expectDeckColumns('en')
       for (const width of widths) {
         await size(width)
+        assert.equal((await style('.stats', 'gridTemplateColumns')).split(' ').length, width <= 560 ? 2 : 4)
+        assert.equal(await style('.hero .hero-art', 'display'), width <= 560 ? 'none' : 'grid')
+        assert.equal(await style('.stat dt span', 'display'), width <= 1050 ? 'none' : 'grid')
+        assert.equal(await style('.stat:nth-child(2) dt span', 'backgroundColor'), 'rgb(223, 246, 234)')
         await noPageOverflow(width)
       }
       await size(1280)
+      const overviewCreate = '.hero .button-primary'
+      await evaluate(`${element(overviewCreate)}.focus()`)
+      await click(overviewCreate)
+      await dialogReady()
+      assert.equal(await evaluate('location.hash'), '#overview')
+      await press('Escape', 27)
+      await until(`!${element(dialog)} && document.activeElement === ${element(overviewCreate)}`)
+
+      await size(1280)
       await route('#decks/new')
       await until(`!!${element(dialog)} && ${element(dialog)}.contains(document.activeElement) && !!${element(dialog + ' input')}`)
-      await evaluate('Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => {})))')
-      assert.equal(await style(dialog, 'width'), '600px')
-      assert.equal(await style(dialog, 'borderRadius'), '20px')
-      await size(320)
-      assert.equal(await style(dialog, 'width'), '292px')
+      await dialogReady()
+      assert.deepEqual(await evaluate(`[...document.querySelectorAll(".fields > *")].map(e => {
+        const control = e.querySelector("input,textarea,button");
+        return control.getAttribute("name") || control.getAttribute("role") || control.type;
+      })`), ['title', 'title_en', 'description', 'description_en', 'combobox', 'combobox', 'file'])
+      for (const width of widths) {
+        await size(width)
+        assert.equal(await style(dialog, 'width'), Math.min(600, width - 28) + 'px')
+        assert.equal(await style(dialog, 'borderRadius'), '20px')
+        assert.equal(await sameRow(dialog + ' .fields > :nth-child(5)', dialog + ' .fields > :nth-child(6)'), width > 560)
+        await noDialogOverflow()
+      }
       await press('Escape', 27)
       await until(`!${element(dialog)} && location.hash === "#decks" && document.activeElement.matches("main h1")`)
 
-      let accessRequest
-      const captureAccessRequest = event => {
-        const message = JSON.parse(event.data)
-        if (message.method === 'Fetch.requestPaused') accessRequest = message.params.requestId
+      await route(coveredDeck)
+      await until('!!document.querySelector(".deck-summary img") && document.activeElement.matches(".deck-heading h1")')
+      assert.deepEqual(await evaluate('[...document.querySelector(".content").children].slice(0, 4).map(e => e.className)'),
+        ['back-link', 'deck-heading', 'deck-detail', 'card-panel'])
+      assert.equal(await style('.deck-detail', 'backgroundColor'), 'rgb(252, 240, 232)')
+      for (const width of widths) {
+        await size(width)
+        assert.equal(await style('.deck-summary', 'flexDirection'), width <= 560 ? 'column' : 'row')
+        assert.equal(await style('.deck-summary img', 'maxHeight'), '110px')
+        await noPageOverflow(width)
       }
-      socket.addEventListener('message', captureAccessRequest)
-      await send('Fetch.enable', { patterns: [{ urlPattern: '*/rest/v1/account_access*' }] })
-      await send('Page.reload')
-      for (let attempt = 0; attempt < 100 && !accessRequest; attempt++) await wait(40)
-      assert.ok(accessRequest, 'Session recovery checks admin access after reload')
-      await send('Fetch.fulfillRequest', {
-        requestId: accessRequest,
-        responseCode: 500,
-        responseHeaders: [{ name: 'access-control-allow-origin', value: url.origin }],
+
+      if (fixture.workflow) {
+        const { prefix, peer, backend, key } = fixture.workflow
+        assert.equal(new URL(backend).hostname, '127.0.0.1')
+        const button = (container, label) => `${container} button[aria-label=${JSON.stringify(label)}]`
+        const findText = (selector, value) => `[...document.querySelectorAll(${JSON.stringify(selector)})].find(e => e.textContent.trim().replace(/^＋\\s*/, '') === ${JSON.stringify(value)})`
+        const clickText = async (selector, value) => {
+          const match = findText(selector, value)
+          await until(`!!${match} && !${match}.disabled`)
+          await evaluate(`${match}.focus(); ${match}.click()`)
+        }
+        async function selectOption(selector, option) {
+          await evaluate(`${element(selector)}.focus()`)
+          await press('Enter', 13)
+          const match = findText('[role=option]', option)
+          await until(`!!${match}`)
+          await evaluate(`${match}.focus()`)
+          await press('Enter', 13)
+          await until('!document.querySelector("[role=listbox]")')
+        }
+        const waitText = (selector, value) => until(`${element(selector)}?.textContent.includes(${JSON.stringify(value)})`)
+        const dismiss = async label => {
+          await clickText(dialog + ' button', label)
+          await until(`!${element(dialog)}`)
+        }
+        const search = '.toolbar input[type=search]'
+        const detailActions = '.deck-detail .actions'
+        const titleField = dialog + ' [name=title]'
+        const cardFront = dialog + ' [name=front_text]'
+        const cardAnswer = dialog + ' [name=back_text]'
+        const dialogForm = dialog + ' form'
+        const row = '.card-panel tbody tr'
+        const resultCount = '.table-footer [role=status]'
+        const coverPicker = dialog + ' input[type=file]'
+        const cardFrontPicker = dialog + ' .fields > :nth-last-child(2) input[type=file]'
+        const cardBackPicker = dialog + ' .fields > :last-child input[type=file]'
+
+        await size(1280)
+        await route('#decks')
+        await until(`!!${element(search)}`)
+        await field(search, prefix)
+        await waitText(resultCount, '26 decks')
+        assert.equal(await count('main tbody tr'), 25)
+        assert.match(await text('main tbody tr:first-child'), /\(Vietnamese\)/)
+        const firstCover = 'main tbody tr:first-child .thumb img'
+        await until(`${element(firstCover)}?.naturalWidth > 0`)
+        await evaluate(`${element(firstCover)}.src = 'data:image/png,broken'`)
+        await waitText('main tbody tr:first-child .thumb', 'あ')
+        await clickText('.table-footer button', 'Next page')
+        await until('document.querySelectorAll("main tbody tr").length === 1')
+        await selectOption(button('.toolbar', 'Status'), 'Draft')
+        await waitText(resultCount, '25 decks')
+        assert.equal(await count('main tbody tr'), 25)
+        assert.equal(await count('.table-footer button'), 0)
+        await selectOption(button('.toolbar', 'Level'), 'JLPT N5')
+        await waitText(resultCount, '25 decks')
+        const topic = (await text('main tbody tr:first-child .item small:last-child')).split(' · ').at(-1)
+        await selectOption(button('.toolbar', 'Topic'), topic)
+        await waitText(resultCount, '25 decks')
+        await interceptResponse('rpc/admin_list_decks', async next => {
+          await field(search, prefix + ' 01')
+          const older = await next()
+          const filter = JSON.parse(older.request.postData)
+          assert.equal(filter.p_query, prefix + ' 01')
+          assert.equal(filter.p_status, 'draft')
+          assert.equal(filter.p_page, 1)
+          assert.ok(filter.p_level_id && filter.p_topic_id)
+          await field(search, prefix + ' 02')
+          const newer = await next()
+          assert.equal(JSON.parse(newer.request.postData).p_query, prefix + ' 02')
+          await waitText('.panel-feedback[role=status]', 'Loading content')
+          await send('Fetch.continueResponse', { requestId: newer.requestId })
+          await waitText('.empty', 'No matching decks.')
+          await send('Fetch.continueResponse', { requestId: older.requestId })
+          await wait(150)
+          assert.equal(await count('.empty'), 1)
+        })
+        await selectOption(button('.toolbar', 'Status'), 'Published')
+        await waitText('main tbody', prefix + ' 02')
+        await interceptResponse('rpc/admin_list_decks', async next => {
+          await field(search, prefix + ' 0')
+          await failResponse(await next(), 500)
+          await waitText('.panel-feedback [role=alert]', 'Could not load content.')
+        })
+        await clickText('.panel-feedback button', 'Try again')
+        await waitText('main tbody', prefix + ' 02')
+
+        await route('#deck/10000000-0000-4000-8000-000000000000')
+        await waitText('main [role=alert]', 'Deck not found.')
+        await route('#decks/new')
+        await until(`!!${element(titleField)}`)
+        const draftName = 'Biên tập DOM ' + prefix.split(' ').at(-1)
+        await field(titleField, draftName)
+        await language('.topbar select', 'vi')
+        assert.equal(await evaluate(`${element(titleField)}.value`), draftName)
+        await language('.topbar select', 'en')
+        await selectOption(dialog + ' button[role=combobox]', 'JLPT N5')
+        await dtFile(false, coverPicker)
+        await interceptResponse('rpc/admin_create_deck', async next => {
+          await submit(dialogForm)
+          await failResponse(await next(), 500)
+          await waitText(dialog + ' [role=alert]', 'Could not save deck details.')
+        }, 'Request')
+        assert.equal(await evaluate(`${element(titleField)}.value`), draftName)
+        await submit(dialogForm)
+        await waitText('.deck-heading h1', draftName)
+        await until('document.querySelector(".deck-summary img")?.naturalWidth === 2')
+        const createdDeck = await evaluate('location.hash')
+        await waitText('.card-panel', 'This deck has no cards yet.')
+
+        for (const [front, answer] of [['学校', 'Trường học'], ['駅', 'Nhà ga']]) {
+          await clickText('.panel-head button', 'Add card')
+          await dialogReady()
+          for (const width of widths) {
+            await size(width)
+            await noDialogOverflow()
+            assert.equal(await sameRow(dialog + ' .fields > :nth-child(2)', dialog + ' .fields > :nth-child(3)'), width > 560)
+          }
+          await field(cardFront, front)
+          await field(dialog + ' [name=reading]', front === '学校' ? 'がっこう' : 'えき')
+          await field(cardAnswer, answer)
+          if (front === '学校') {
+            await dtFile(false, cardFrontPicker)
+            await dtFile(false, cardBackPicker, '#eb9561')
+            await clickText(dialog + ' button', 'Preview both sides')
+            assert.equal(await style(dialog + ' .face', 'backgroundColor'), 'rgb(252, 240, 232)')
+            await clickText(dialog + ' button', 'Flip to back')
+            assert.equal(await style(dialog + ' .face', 'backgroundColor'), 'rgb(223, 246, 234)')
+            await waitText(dialog + ' .face', '(Vietnamese)')
+            await clickText(dialog + ' button', 'Hide preview')
+          }
+          await submit(dialogForm)
+          await until(`!${element(dialog)}`)
+          await waitText(row + ':last-child', front)
+          await size(1280)
+        }
+        assert.deepEqual(await headers('.card-panel'), ['Front', 'Meaning / answer', 'Status', 'Order', 'Actions'])
+        assert.equal(await style('.card-thumb', 'width'), '44px')
+        assert.equal(await style('.move-button', 'minHeight'), '38px')
+        for (const width of widths) {
+          await size(width)
+          await noPageOverflow(width)
+        }
+        const cardTable = element('.card-panel .table-scroll')
+        assert.equal(await evaluate(`${cardTable}.scrollWidth > ${cardTable}.clientWidth`), true)
+        await size(1280)
+        await click(button(row + ':last-child', 'Move card 2 up'))
+        await waitText(row + ':first-child', '駅')
+
+        await clickText(detailActions + ' button', 'Preview deck')
+        await dialogReady()
+        await until(`!!${element(dialog + ' .preview-cover img')}`)
+        await clickText(dialog + ' button', 'Flip to back')
+        await language(dialog + ' .dialog-section > label select', '1')
+        await waitText(dialog + ' .face', '学校')
+        assert.equal(await style(dialog + ' .face', 'backgroundColor'), 'rgb(252, 240, 232)')
+        await click(dialog + ' .reading-toggle input')
+        assert.doesNotMatch(await text(dialog + ' .face'), /がっこう/)
+        await dismiss('Close preview')
+        await until(`document.activeElement === ${findText(detailActions + ' button', 'Preview deck')}`)
+
+        await clickText(detailActions + ' button', 'Publish deck')
+        await waitText(dialog, 'Some answers are available in only one language.')
+        await clickText(dialog + ' button', 'Confirm deck publication')
+        await waitText('.deck-meta', 'Published')
+        await until(`!${element(dialog)}`)
+        await click(button(row + ':first-child', 'Edit card 1'))
+        await dialogReady()
+        await field(cardAnswer, 'Nhà ga mới')
+        await submit(dialogForm)
+        await until(`!${element(dialog)}`)
+        await click(button(row + ':first-child', 'Review card 1 for publication'))
+        await waitText(dialog, 'Publishing makes this saved revision')
+        await clickText(dialog + ' button', 'Confirm card publication')
+        await until(`!${element(dialog)}`)
+        await waitText('.card-panel [role=status]', 'Card revision published.')
+
+        await clickText(detailActions + ' button', 'Edit deck details')
+        await dialogReady()
+        await dtFile(false, coverPicker, '#eb9561')
+        await submit(dialogForm)
+        await until(`!${element(dialog)}`)
+        await clickText(detailActions + ' button', 'Edit deck details')
+        await dialogReady()
+        await click(button(dialog, 'Remove image: Cover image'))
+        await submit(dialogForm)
+        await until(`!${element(dialog)} && !document.querySelector(".deck-summary img")`)
+
+        await clickText(detailActions + ' button', 'Edit deck details')
+        await dialogReady()
+        async function peerRequest(path, payload, token = key) {
+          const response = await fetch(backend + path, {
+            method: 'POST', headers: { apikey: key, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          })
+          assert.ok(response.ok, path + ' returned ' + response.status)
+          return response.json()
+        }
+        const { access_token: token } = await peerRequest('/auth/v1/token?grant_type=password', peer)
+        const deckId = createdDeck.slice(6)
+        const { deck: latest } = await peerRequest('/rest/v1/rpc/admin_deck_detail', { p_id: deckId }, token)
+        await peerRequest('/rest/v1/rpc/admin_update_deck', {
+          p_id: deckId, p_expected_version: latest.row_version, p_title: draftName + ' · peer', p_title_en: '',
+          p_description: '', p_description_en: '', p_level_id: latest.level_id, p_topic_id: null,
+        }, token)
+        await field(titleField, draftName + ' · pending')
+        await submit(dialogForm)
+        await waitText(dialog + ' [role=alert]', 'This deck was updated.')
+        assert.equal(await evaluate(`${element(titleField)}.value`), draftName + ' · pending')
+        await clickText(dialog + ' button', 'Load latest version')
+        await until(`${element(titleField)}.value === ${JSON.stringify(draftName + ' · peer')}`)
+        await dismiss('Cancel')
+
+        await clickText(detailActions + ' button', 'Archive deck')
+        await waitText(dialog, 'Learners with the deck in their library can continue studying.')
+        await submit(dialogForm)
+        await waitText('.deck-meta', 'Archived')
+        await until(`!${element(dialog)}`)
+        assert.deepEqual(await evaluate(`[...document.querySelectorAll(${JSON.stringify(detailActions + ' button')})].map(e => e.textContent.trim()).slice(-2)`),
+          ['Restore to draft', 'Emergency withdrawal'])
+        await clickText(detailActions + ' button', 'Emergency withdrawal')
+        await waitText(dialog, 'Emergency withdrawal reason')
+        assert.equal(await evaluate(`${element(dialog + ' button[type=submit]')}.disabled`), true)
+        await field(dialog + ' textarea', 'Local DOM test')
+        await submit(dialogForm)
+        await waitText('.deck-meta', 'Withdrawn')
+        await until(`!${element(dialog)}`)
+        await clickText(detailActions + ' button', 'Restore to draft')
+        await submit(dialogForm)
+        await waitText('.deck-meta', 'Draft')
+        await until(`!${element(dialog)}`)
+      }
+
+      await interceptResponse('account_access*', async next => {
+        await send('Page.reload')
+        await failResponse(await next(), 500)
+        await until('document.querySelector(".login [role=alert]")?.textContent.includes("Could not verify admin access")')
       })
-      await send('Fetch.disable')
-      socket.removeEventListener('message', captureAccessRequest)
-      await until('document.querySelector(".login [role=alert]")?.textContent.includes("Could not verify admin access")')
       await click('.login .button-primary')
       await until('!!document.querySelector(".shell")')
       assert.equal(await evaluate('document.documentElement.lang'), 'en')
+      await interceptResponse('rpc/admin_list_decks', async next => {
+        await route('#decks')
+        await failResponse(await next(), 401)
+        await until('document.querySelector(".login [role=alert]")?.textContent.includes("Your session has expired")')
+      })
+      await until('!document.querySelector(".login button[type=submit]").disabled')
+      await signIn(fixture.admin)
+      await until('!!document.querySelector(".shell")')
       await click('.logout')
       await until(`!!${element(form)}`)
       assert.equal(await evaluate('!!document.querySelector(".shell")'), false)
-      console.log('✓ Local admin login, access denial, session retry, shell, direct create and locale at 320–1280px.')
+      console.log('✓ Local admin overview, list, detail, dialogs, locale and session at 320–1280px.')
+      if (fixture.workflow) console.log('✓ Local admin filtering, pagination, editing, media, review, publication, lifecycle and conflict recovery.')
     }
     assert.deepEqual(exceptions, [])
   } finally {

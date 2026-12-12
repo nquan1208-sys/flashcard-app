@@ -25,7 +25,7 @@ defineExpose({ resetFace })
 <template>
   <div class="preview">
     <div class="face" :class="{ back: flipped }" aria-live="polite">
-      <p>{{ t(flipped ? 'cards.back' : 'cards.front_text') }}</p>
+      <small>{{ t(flipped ? 'cards.back' : 'cards.front_text') }}</small>
       <template v-if="flipped">
         <p v-if="answer.text" class="face-text">
           <span :lang="answer.language">{{ answer.text }}</span>
@@ -43,16 +43,16 @@ defineExpose({ resetFace })
         </template>
       </template>
       <template v-else>
-        <p v-if="content.front_text" class="face-text" :lang="kind === 'vocabulary' ? 'ja' : undefined">{{ content.front_text }}</p>
         <AdminImage v-if="frontImage" :source="frontImage" :label="t('media.front')" @auth-error="emit('authError', $event)" />
+        <p v-if="content.front_text" class="face-text" :lang="kind === 'vocabulary' ? 'ja' : undefined">{{ content.front_text }}</p>
         <p v-if="reading && content.reading" lang="ja">{{ content.reading }}</p>
       </template>
     </div>
     <div class="controls">
-      <UButton type="button" variant="outline" @click="flipped = !flipped">{{ t(flipped ? 'cards.flipBack' : 'cards.flip') }}</UButton>
-      <label><input v-model="reading" type="checkbox"> {{ t('cards.showReading') }}</label>
-      <label>{{ t('cards.previewLanguage') }}
-        <select v-model="language">
+      <UButton type="button" color="neutral" variant="soft" class="button-soft" @click="flipped = !flipped">{{ t(flipped ? 'cards.flipBack' : 'cards.flip') }}</UButton>
+      <label class="reading-toggle"><input v-model="reading" type="checkbox"> {{ t('cards.showReading') }}</label>
+      <label class="preview-language"><span>{{ t('cards.previewLanguage') }}</span>
+        <select v-model="language" class="admin-input">
           <option value="vi" lang="vi">Tiếng Việt</option>
           <option value="en" lang="en">English</option>
         </select>

@@ -67,6 +67,18 @@ Làm lại giao diện trong `web/` theo thứ tự từ nền tảng đến t�
 
 Để chạy lại kiểm thử DOM với web admin, dùng Chrome headless và web local đang chạy. Đặt thông tin hai tài khoản local vào JSON tạm ngoài repo, theo dạng `{"admin":{"email":"…","password":"…"},"learner":{"email":"…","password":"…"}}`. Danh sách bộ cần có ít nhất một ảnh bìa tải được. Từ thư mục gốc chạy `rtk proxy env ADMIN_DOM_FIXTURE=/path/to/temp.json ADMIN_DOM_URL=http://127.0.0.1:5173/ node --test wireframe/admin/dom.test.cjs`.
 
+## Kết quả đối chiếu bước 2–3
+
+Đối chiếu DOM và computed styles ở 1280, 1050, 800, 560 và 320 px. Tổng quan khớp các mốc ẩn biểu tượng, chuyển lưới hai cột và ẩn minh họa. Bảng bộ và bảng thẻ cuộn trong panel ở màn hẹp. Modal rộng tối đa 600 px, còn 292 px ở 320 px. Cấp độ/chủ đề trong form bộ và các cặp trường trong form thẻ xếp cùng hàng khi màn rộng hơn 560 px.
+
+| Vùng | Khác biệt còn lại |
+|---|---|
+| Tổng quan và danh sách | Bảng HTML giữ tiêu đề theo hàng để hỗ trợ trình đọc màn hình. Bộ lọc Nuxt UI dùng menu tùy biến và danh sách hiện số kết quả từ Supabase với phân trang 25 bộ. Tên bộ tiếng Việt dùng thay thế ở giao diện English có nhãn riêng. |
+| Chi tiết | Bảng thẻ giữ thao tác duyệt revision đang chờ. Xem trước cả bộ giữ ảnh bìa và bộ chọn thẻ. |
+| Form và modal | Form thẻ có hai trường ảnh và giữ dữ liệu nhiều dòng trong các trường đã hỗ trợ. Các modal giữ thông báo lỗi API, trạng thái tải và luồng xử lý xung đột. |
+
+Để chạy thêm nhánh kiểm thử ghi dữ liệu, bổ sung đối tượng `workflow` vào JSON tạm. Dùng `backend` là URL Supabase local, `key` là publishable key, `peer` là email và mật khẩu của admin local thứ hai, `coveredDeck` là UUID bộ có ảnh tải được, và `prefix` là tiền tố tìm kiếm riêng cho fixture. Tạo 26 bộ cùng cấp JLPT N5 và cùng chủ đề. Bộ `<prefix> 01` là bộ nháp cập nhật mới nhất, có ảnh, tên tiếng Việt dài và thiếu tên tiếng Anh. Bộ `<prefix> 02` đã xuất bản, 24 bộ còn lại ở trạng thái nháp. Dùng tài khoản và dữ liệu local dành riêng cho kiểm thử vì nhánh này tạo bộ, thẻ, ảnh và thay đổi trạng thái.
+
 ## Nghiệm thu trước khi bàn giao
 
 - So lại các điểm đã ghi ở bước 0 qua DOM và computed styles tại cả năm kích thước. Kiểm tra thứ tự vùng, font, màu, viền, kích thước, khoảng cách, số cột, trạng thái đang chọn và phạm vi cuộn. Kiểm tra tiếng Việt và English, tên dài, ảnh lỗi, dữ liệu rỗng, trạng thái chờ và lỗi. Mọi sai khác còn lại cần ghi rõ theo màn và lý do. Thực hiện bằng kiểm tra mã, phân tích tĩnh và kiểm thử DOM.

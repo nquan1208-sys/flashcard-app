@@ -47,7 +47,7 @@ const { t, locale } = useI18n()
           </UBadge></td>
           <td><time :datetime="deck.updated_at">{{ new Intl.DateTimeFormat(locale).format(new Date(deck.updated_at)) }}</time></td>
           <td>
-            <UButton :to="'#deck/' + deck.id" color="neutral" variant="outline" class="button-row">
+            <UButton :to="'#deck/' + deck.id" color="neutral" variant="outline" class="button-outline">
               {{ t('content.open') }} <span aria-hidden="true">→</span>
               <span class="sr-only" :lang="locale === 'en' && deck.title_en ? 'en' : 'vi'">
                 {{ locale === 'en' ? deck.title_en || deck.title : deck.title }}

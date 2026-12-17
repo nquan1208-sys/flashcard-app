@@ -113,13 +113,14 @@ async function main() {
     assert.match(await text(), /N5 · Một ngày ở trường · 4 thẻ phù hợp/)
     assert.match(await evaluate('location.hash'), /id=n5&mode=review/)
     await click(routeLink('settings'))
-    const language = locale => evaluate(`{
+    const language = locale => !web ? click(`[data-interface-language][value="${locale}"]`) : evaluate(`{
       const select = document.querySelector('[data-interface-language]');
       select.value = '${locale}';
       select.dispatchEvent(new Event('change', { bubbles: true }));
     }`)
-    assert.equal(await evaluate('document.querySelector("[data-interface-language]").value'), 'vi')
+    assert.equal(await evaluate('document.querySelector("select[data-interface-language], [data-interface-language]:checked").value'), 'vi')
     await language('en')
+    if (!web) assert.ok(await evaluate('document.activeElement.matches("[data-interface-language]:checked")'))
     assert.equal(await evaluate('document.documentElement.lang'), 'en')
     assert.match(await text(), /General settings/)
     await open('/preview?id=n5&card=n5-7&side=back')
@@ -254,6 +255,19 @@ async function main() {
     await open('/deck?id=n4')
     await click('[data-action=guest]')
     await click('.review-links a[href^="#/deck?"]')
+    if (!web) {
+      await language('en')
+      assert.equal(await evaluate('document.documentElement.lang'), 'en')
+      for (const width of [320, 390]) {
+        await send('Emulation.setDeviceMetricsOverride', { width, height: 800, deviceScaleFactor: 1, mobile: true })
+        assert.ok(await evaluate(`[...document.querySelectorAll('.language-options label')].every(el => {
+          const rect = el.getBoundingClientRect()
+          return rect.left >= 0 && rect.right <= innerWidth && rect.height >= 44
+        })`))
+      }
+      await send('Emulation.clearDeviceMetricsOverride')
+      await language('vi')
+    }
     const eventsBefore = (await getState()).events.length
     await click('[data-action=try]')
     for (let i = 0; i < 5; i++) {
@@ -316,6 +330,17 @@ async function main() {
     assert.equal((await getState()).decks.find(d => d.id === 'mine').archived, false)
     console.log('✓ reset retains notes/history; personal archive and restore')
 
+    if (!web) {
+      for (const route of ['/login', '/register']) {
+        await open(route)
+        assert.equal(await evaluate('document.querySelectorAll(".top-nav .flags svg").length'), 2)
+        await field('email', 'test@example.com')
+        await language('en')
+        assert.equal(await evaluate('document.querySelector(".flags input:checked").value'), 'en')
+        assert.equal(await evaluate('document.querySelector("#email").value'), 'test@example.com')
+        await language('vi')
+      }
+    }
     await open('/register')
     await field('name', 'Học viên mới'); await field('email', 'new@example.test')
     await field('password', 'newpass123'); await field('confirm', 'newpass123')

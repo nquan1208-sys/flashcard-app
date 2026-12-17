@@ -1110,6 +1110,49 @@ dialog .actions { margin-top: 20px; }
   .ratings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-.language-picker { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .4rem; font-size: .875rem; }
-.language-picker select { max-width: 100%; font: inherit; }
+#app > .language-picker {
+  display: flex;
+  align-items: center;
+  align-self: flex-end;
+  margin: 4px 20px 4px 0;
+  gap: 10px;
+  color: var(--muted);
+}
+.language-options {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-alt);
+}
+.language-options label { position: relative; cursor: pointer; }
+.language-options input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: inherit; }
+.language-options span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--muted);
+}
+.language-options b { display: none; margin-right: 6px; }
+.language-options input:checked + span {
+  background: var(--accent-soft);
+  color: var(--positive);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.language-options input:checked + span b { display: inline; }
+.language-options input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 1px; }
+@media (prefers-reduced-motion: no-preference) {
+  .language-options span { transition: background-color .16s, color .16s; }
+}
 .language-fallback { display: block; font-size: .75rem; font-weight: normal; }
+
+.top-nav:has(.flags) h1 { margin-right: 0; text-align: left; }
+.language-options.flags { padding: 0; background: transparent; }
+.flags span { width: 44px; padding: 0; }
+.flags svg { width: 28px; height: 28px; border-radius: 50%; }
+.flags input:checked + span svg { outline: 2px solid var(--positive); outline-offset: 2px; }

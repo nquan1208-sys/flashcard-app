@@ -44,7 +44,7 @@
   const button = (action, label, cls = 'button', data = '') => `<button type="button" class="${cls}" data-action="${action}" ${data}>${label}</button>`
   const notice = (text, type = '') => `<div class="notice ${type}">${text}</div>`
   const progressBar = (n, total) => `<div class="progress-track"><span style="width:${total ? Math.min(100, n / total * 100) : 0}%"></span></div>`
-  function heading(title, back = 'home', values = {}) { return `<header class="top-nav"><a class="back" href="${href(back, values)}" aria-label="${translate("Quay lại")}">‹</a><h1>${esc(title)}</h1></header>` }
+  function heading(title, back, values, flags) { return `<header class="top-nav"><a class="back" href="${href(back, values)}" aria-label="${translate("Quay lại")}">‹</a><h1>${esc(title)}</h1>${flags ? languagePicker(true) : ''}</header>` }
   function intro(title, text, eyebrow = '') { return `<div class="page-intro">${eyebrow ? `<p class="eyebrow">${esc(eyebrow)}</p>` : ''}<h2>${esc(title)}</h2>${text ? `<p>${esc(text)}</p>` : ''}</div>` }
   function empty(title, text, cta = link('discover', translate("Khám phá bộ thẻ"))) { return `<div class="empty"><div class="empty-symbol" aria-hidden="true">あ</div><h2>${esc(title)}</h2><p>${esc(text)}</p>${cta}</div>` }
   const field = (key, label, value = '', type = 'text', help = '') => `<div class="field"><label for="${key}">${label}</label>${type === 'textarea' ? `<textarea id="${key}" name="${key}" rows="3" aria-describedby="${key}-error">${esc(value)}</textarea>` : `<input id="${key}" name="${key}" type="${type}" value="${esc(value)}" ${type === 'password' ? 'autocomplete="off"' : ''} aria-describedby="${key}-error">`}<p class="field-error" id="${key}-error"></p>${help ? `<p class="field-help">${help}</p>` : ''}</div>`
@@ -212,10 +212,24 @@
     const v = values(state.user)
     return `${intro(translate("Một góc nhỏ về bạn"), translate("Hồ sơ hiển thị trong không gian học của riêng bạn."))}${form('profile', upload('avatar', v.avatar) + field('name', translate("Tên hiển thị"), v.name) + ('<div class="field"><span class="field-label">' + translate("Email tài khoản") + '</span><div class="readonly">') + esc(state.user.email) + '</div></div>')}`
   }
+  function languagePicker(flags = false) {
+    if (web) return preferences.control()
+    const title = translate("Ngôn ngữ giao diện")
+    const globe = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg>'
+    const options = [['vi', 'Tiếng Việt'], ['en', 'English']].map(([code, name]) => {
+      const icon = code === 'vi'
+        ? '<path fill="#da251d" d="M0 0h30v30H0z"/><path fill="#ff0" d="M15 6l5.29 16.28L6.44 12.22h17.12L9.71 22.28z"/>'
+        : '<path fill="#012169" d="M0 0h30v30H0z"/><path stroke="white" stroke-width="6" d="M-15 0l60 30M-15 30L45 0"/><path stroke="#c8102e" stroke-width="2" d="M-15 1l60 30M-15 29L45 -1"/><path stroke="white" stroke-width="10" d="M15 0v30M0 15h30"/><path stroke="#c8102e" stroke-width="6" d="M15 0v30M0 15h30"/>'
+      const content = flags ? `<svg aria-hidden="true" viewBox="0 0 30 30">${icon}</svg>` : `<b aria-hidden="true">✓</b>${name}`
+      return `<label lang="${code}" title="${name}"><input type="radio" aria-label="${name}" name="interfaceLanguage" data-interface-language value="${code}" ${preferences.locale === code ? 'checked' : ''}><span>${content}</span></label>`
+    }).join('')
+    if (flags) return `<div class="language-options flags" role="radiogroup" aria-label="${title}">${options}</div>`
+    return `<div class="language-picker" role="radiogroup" aria-label="${title}">${state.signedIn ? `<span class="field-label">${title}</span>` : globe}<div class="language-options">${options}</div></div>`
+  }
   function settings() {
     const v = values(state.user)
     const timezone = select('timezone', translate("Múi giờ"), [['Asia/Ho_Chi_Minh', translate("Việt Nam · UTC+7")], ['Asia/Tokyo', translate("Nhật Bản · UTC+9")], ['UTC', 'UTC']], v.timezone)
-    return `${intro(translate("Thiết lập chung"), translate("Múi giờ dùng để nhóm ngày học và giữ nguyên thời điểm ôn đã lưu."))}${form('settings', timezone + preferences.control())}`
+    return `${intro(translate("Thiết lập chung"), translate("Múi giờ dùng để nhóm ngày học và giữ nguyên thời điểm ôn đã lưu."))}${form('settings', timezone + languagePicker())}`
   }
   function studySettings() { return `${intro(translate("Học theo cách của bạn"), translate("Thiết lập mặc định cho phiên mới. Phiên đang học giữ nguyên lựa chọn ban đầu."))}${form('study-settings', studyOptions(values(state.settings)), translate("Lưu thiết lập mặc định"))}` }
   function auth() {
@@ -298,8 +312,9 @@
     if (!content && gate) content = empty(translate("Góc học này dành cho bạn"), translate("Đăng nhập để lưu thư viện, ghi chú và tiến độ học."), button('login-gate', translate("Đăng nhập")) + link('discover', translate("Khám phá trước"), {}, 'button secondary'))
     if (!content) content = views[current.name]()
     const back = backRoute()
-    const header = top ? '' : current.name === 'preview' ? `<header class="top-nav">${button('preview-back', '‹', 'back', ('aria-label="' + translate("Quay lại") + '"'))}<h1>${translate("Xem trước thẻ")}</h1></header>` : fullStudy ? `<header class="top-nav">${button('pause', '×', 'back', ('aria-label="' + translate("Tạm dừng hoặc thoát học thử") + '"'))}<h1>${current.name === 'trial' ? translate("Học thử") : translate("Khoảng học của bạn")}</h1></header>` : heading(title, back[0], back[1])
-    const main = `${!state.signedIn ? preferences.control() : ''}${header}<main class="screen" id="screen-content" tabindex="-1"><div class="content">${!gate && !scenarioView() ? conflictBanner() : ''}${ui.scenario === 'saving' ? ('<div class="pending" role="status">' + translate("Đang lưu… Vui lòng chờ xác nhận.") + '</div>') : ''}${content}</div></main>`
+    const flags = !web && ['login', 'register'].includes(current.name)
+    const header = top ? '' : current.name === 'preview' ? `<header class="top-nav">${button('preview-back', '‹', 'back', ('aria-label="' + translate("Quay lại") + '"'))}<h1>${translate("Xem trước thẻ")}</h1></header>` : fullStudy ? `<header class="top-nav">${button('pause', '×', 'back', ('aria-label="' + translate("Tạm dừng hoặc thoát học thử") + '"'))}<h1>${current.name === 'trial' ? translate("Học thử") : translate("Khoảng học của bạn")}</h1></header>` : heading(title, back[0], back[1], flags)
+    const main = `${!state.signedIn && !flags ? languagePicker() : ''}${header}<main class="screen" id="screen-content" tabindex="-1"><div class="content">${!gate && !scenarioView() ? conflictBanner() : ''}${ui.scenario === 'saving' ? ('<div class="pending" role="status">' + translate("Đang lưu… Vui lòng chờ xác nhận.") + '</div>') : ''}${content}</div></main>`
     if (web) {
       $('#app').dataset.route = current.name
       $('.web-brand').setAttribute('href', url(state.signedIn ? 'home' : 'discover'))
@@ -511,11 +526,15 @@
   document.addEventListener('input', e => { if (!e.target.matches('[data-interface-language]') && e.target.closest('#app form') && e.target.closest('form').dataset.form !== 'filter') { capture(); ui.dirty = true } })
   document.addEventListener('change', async e => {
     if (e.target.matches('[data-interface-language]')) {
-      if (ui.busy) { e.target.value = preferences.locale; return }
+      if (ui.busy) {
+        if (web) e.target.value = preferences.locale
+        else $(`[data-interface-language][value="${preferences.locale}"]`).checked = true
+        return
+      }
       capture()
       preferences.set(e.target.value)
       render()
-      $('[data-interface-language]')?.focus()
+      $('select[data-interface-language], [data-interface-language]:checked')?.focus()
       return
     }
     if (e.target.id === 'scenario') {
